@@ -1,3 +1,5 @@
+pub mod launchd;
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
@@ -49,6 +51,8 @@ pub enum DaemonCommands {
     Start,
     Stop,
     Status,
+    InstallService,
+    UninstallService,
 }
 
 #[derive(Subcommand)]
@@ -164,8 +168,16 @@ async fn main() -> Result<()> {
                 let resp = send_ipc("status", serde_json::json!({})).await?;
                 println!("{}", serde_json::to_string_pretty(&resp)?);
             }
-            DaemonCommands::Start => println!("Start daemon: run `p2p-daemon` binary directly"),
-            DaemonCommands::Stop => println!("Stop daemon: [stub]"),
+            DaemonCommands::Start => println!(
+                "Run `p2p daemon install-service` for auto-start, or run `p2p-daemon` directly"
+            ),
+            DaemonCommands::Stop => {
+                let _ = std::process::Command::new("launchctl")
+                    .args(["stop", "com.yoami.daemon"])
+                    .status();
+            }
+            DaemonCommands::InstallService => launchd::install_service()?,
+            DaemonCommands::UninstallService => launchd::uninstall_service()?,
         },
     }
     Ok(())
