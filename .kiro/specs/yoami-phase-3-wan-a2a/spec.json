@@ -1,0 +1,17 @@
+{
+  "feature": "yoami-phase-3-wan-a2a",
+  "title": "Phase 3: WAN + A2A + 標準化準備",
+  "created_at": "2026-04-18",
+  "updated_at": "2026-04-18",
+  "language": "ja",
+  "phase": "design",
+  "approvals": {
+    "requirements": true,
+    "design": false,
+    "tasks": false
+  },
+  "progress": {
+    "total": 0,
+    "completed": 0
+  }
+}

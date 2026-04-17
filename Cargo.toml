@@ -1,0 +1,19 @@
+[workspace]
+members = [
+    "crates/p2p-protocol",
+    "crates/p2p-crypto",
+    "crates/p2p-storage",
+    "crates/p2p-daemon",
+    "crates/p2p-cli",
+    "crates/discovery-server",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/yoami-project/yoami"
+
+[workspace.dependencies]
+# Phase 1 dependencies added in subsequent tasks

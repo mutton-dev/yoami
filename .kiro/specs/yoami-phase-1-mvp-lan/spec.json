@@ -1,0 +1,17 @@
+{
+  "feature": "yoami-phase-1-mvp-lan",
+  "title": "Phase 1: MVP LAN 内 P2P 通信",
+  "created_at": "2026-04-18",
+  "updated_at": "2026-04-18",
+  "language": "ja",
+  "phase": "implementation",
+  "approvals": {
+    "requirements": true,
+    "design": true,
+    "tasks": true
+  },
+  "progress": {
+    "total": 11,
+    "completed": 0
+  }
+}

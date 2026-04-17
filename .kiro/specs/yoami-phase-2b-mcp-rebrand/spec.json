@@ -1,0 +1,17 @@
+{
+  "feature": "yoami-phase-2b-mcp-rebrand",
+  "title": "Phase 2b: MCP server + リブランド + Aider adapter",
+  "created_at": "2026-04-18",
+  "updated_at": "2026-04-18",
+  "language": "ja",
+  "phase": "design",
+  "approvals": {
+    "requirements": true,
+    "design": false,
+    "tasks": false
+  },
+  "progress": {
+    "total": 0,
+    "completed": 0
+  }
+}

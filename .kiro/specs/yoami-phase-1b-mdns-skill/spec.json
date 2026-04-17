@@ -1,0 +1,17 @@
+{
+  "feature": "yoami-phase-1b-mdns-skill",
+  "title": "Phase 1b: mDNS 自動探索 + Claude Code Skill 統合",
+  "created_at": "2026-04-18",
+  "updated_at": "2026-04-18",
+  "language": "ja",
+  "phase": "tasks",
+  "approvals": {
+    "requirements": true,
+    "design": true,
+    "tasks": false
+  },
+  "progress": {
+    "total": 0,
+    "completed": 0
+  }
+}

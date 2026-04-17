@@ -1,0 +1,6 @@
+[package]
+name = "p2p-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Yoami SQLite schema, inbox/outbox, and file_transfers (tokio-rusqlite)"

@@ -1,0 +1,6 @@
+[package]
+name = "p2p-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Yoami wire format and codec (canonical JSON / JCS RFC 8785)"

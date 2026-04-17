@@ -1,0 +1,10 @@
+[package]
+name = "p2p-daemon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Yoami libp2p swarm actor + IPC actor daemon binary"
+
+[[bin]]
+name = "p2p-daemon"
+path = "src/main.rs"
