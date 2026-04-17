@@ -10,15 +10,15 @@
 
 ## アクティブ Spec（2026-04-18 時点）
 
-| フィーチャー | フェーズ | requirements | design | tasks |
-|---|---|---|---|---|
-| `yoami-phase-1-mvp-lan` | tasks | ✅ | ✅ | 🔲 レビュー待ち |
-| `yoami-phase-1b-mdns-skill` | tasks | ✅ | ✅ | 🔲 レビュー待ち |
-| `yoami-phase-2a-groups-files` | requirements | 🔲 レビュー待ち | — | — |
-| `yoami-phase-2b-mcp-rebrand` | requirements | 🔲 レビュー待ち | — | — |
-| `yoami-phase-3-wan-a2a` | requirements | 🔲 レビュー待ち | — | — |
+| フィーチャー | フェーズ | requirements | design | tasks | 実装 |
+|---|---|---|---|---|---|
+| `yoami-phase-1-mvp-lan` | **完了** | ✅ | ✅ | ✅ | ✅ v0.1 |
+| `yoami-phase-1b-mdns-skill` | **完了** | ✅ | ✅ | ✅ | ✅ v0.1b |
+| `yoami-phase-2a-groups-files` | requirements | 🔲 レビュー待ち | — | — | — |
+| `yoami-phase-2b-mcp-rebrand` | requirements | 🔲 レビュー待ち | — | — | — |
+| `yoami-phase-3-wan-a2a` | requirements | 🔲 レビュー待ち | — | — | — |
 
-次のアクション: `yoami-phase-1-mvp-lan` の tasks.md レビュー → 承認後 `/kiro:spec-impl yoami-phase-1-mvp-lan`
+次のアクション: `yoami-phase-2a-groups-files` の requirements レビュー → `/kiro:spec-design yoami-phase-2a-groups-files`
 
 ---
 
