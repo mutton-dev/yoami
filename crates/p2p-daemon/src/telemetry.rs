@@ -48,6 +48,41 @@ impl TelemetryEvent {
     }
 }
 
+/// Sends telemetry events via HTTP POST.
+/// When `config.enabled` is false, no network calls are made whatsoever.
+pub struct TelemetrySender {
+    config: TelemetryConfig,
+    // None when disabled — guarantees zero network calls without runtime checks
+    client: Option<reqwest::Client>,
+}
+
+impl TelemetrySender {
+    pub fn new(config: TelemetryConfig) -> Self {
+        let client = if config.enabled {
+            Some(reqwest::Client::new())
+        } else {
+            None
+        };
+        Self { config, client }
+    }
+
+    /// Returns `None` if telemetry is disabled (no network call made).
+    /// Returns `Some(Ok(()))` on success, `Some(Err(...))` on failure.
+    pub async fn try_send(&self, event: TelemetryEvent) -> Option<Result<(), reqwest::Error>> {
+        let client = self.client.as_ref()?;
+        let endpoint = self.config.endpoint.clone();
+        Some(
+            client
+                .post(&endpoint)
+                .json(&event)
+                .timeout(std::time::Duration::from_secs(5))
+                .send()
+                .await
+                .map(|_| ()),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +117,42 @@ mod tests {
             .as_secs() as i64;
         let event = TelemetryEvent::peer_connected();
         assert!(event.timestamp >= now - 1 && event.timestamp <= now + 1);
+    }
+
+    // T1b-9: opt-in false → 送信しない
+    #[tokio::test]
+    async fn test_send_disabled_by_default() {
+        let config = TelemetryConfig::default();
+        let sender = TelemetrySender::new(config);
+        let result = sender.try_send(TelemetryEvent::message_sent()).await;
+        assert!(result.is_none(), "disabled telemetry should not send");
+    }
+
+    // T1b-9: PII フィールドが含まれないことを検証
+    #[test]
+    fn test_event_serialization_no_pii() {
+        let event = TelemetryEvent::message_sent();
+        let json = serde_json::to_value(&event).unwrap();
+        let obj = json.as_object().unwrap();
+        assert!(!obj.contains_key("peer_id"));
+        assert!(!obj.contains_key("ip_address"));
+        assert!(!obj.contains_key("payload"));
+        assert!(!obj.contains_key("message_content"));
+        assert!(obj.contains_key("event_type"));
+        assert!(obj.contains_key("session_id"));
+        assert!(obj.contains_key("version"));
+    }
+
+    // T1b-8: enabled sender が panic しないことを検証
+    #[tokio::test]
+    async fn test_enabled_sender_builds() {
+        let config = TelemetryConfig {
+            enabled: true,
+            endpoint: "http://localhost:9999/nonexistent".to_string(),
+        };
+        let sender = TelemetrySender::new(config);
+        let result = sender.try_send(TelemetryEvent::peer_connected()).await;
+        // Some(Err(...)) になるはずだがパニックしないこと
+        assert!(result.is_some() || result.is_none());
     }
 }
