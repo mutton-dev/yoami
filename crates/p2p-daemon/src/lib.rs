@@ -7,6 +7,7 @@
 pub mod behaviour;
 pub mod command;
 pub mod error;
+pub mod ipc;
 pub mod state;
 
 pub use command::NodeCommand;
