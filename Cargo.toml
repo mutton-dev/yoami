@@ -1,3 +1,10 @@
+[package]
+name = "yoami"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Yoami P2P AI Agent Communication Framework"
+
 [workspace]
 members = [
     "crates/p2p-protocol",
@@ -17,3 +24,11 @@ repository = "https://github.com/yoami-project/yoami"
 
 [workspace.dependencies]
 # Phase 1 dependencies added in subsequent tasks
+
+[dev-dependencies]
+p2p-crypto = { path = "crates/p2p-crypto" }
+p2p-protocol = { path = "crates/p2p-protocol" }
+p2p-storage = { path = "crates/p2p-storage" }
+p2p-daemon = { path = "crates/p2p-daemon" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
