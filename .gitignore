@@ -1,0 +1,7 @@
+/target/
+**/*.rs.bk
+.DS_Store
+*.plist.bak
+~/.yoami/keys/
+Cargo.lock.bak
+.env
