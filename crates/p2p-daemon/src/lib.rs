@@ -7,6 +7,7 @@
 pub mod behaviour;
 pub mod command;
 pub mod error;
+pub mod state;
 
 pub use command::NodeCommand;
 pub use error::DaemonError;
@@ -130,6 +131,7 @@ impl YoamiNode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::{DaemonState, Outbox};
     use tokio::time::{timeout, Duration};
 
     #[tokio::test]
@@ -147,5 +149,28 @@ mod tests {
         })
         .await;
         assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_dedup_rejects_duplicate() {
+        let state = DaemonState::new();
+        let msg_id = "test-msg-001".to_string();
+
+        // 初回は受け入れる
+        assert!(state.lock().await.record_if_new(&msg_id));
+        // 重複は拒否
+        assert!(!state.lock().await.record_if_new(&msg_id));
+    }
+
+    #[tokio::test]
+    async fn test_outbox_add_and_ack() {
+        let mut outbox = Outbox::new();
+        let msg_id = "msg-abc".to_string();
+
+        outbox.add("peer-1".to_string(), msg_id.clone(), 3);
+        assert!(outbox.has_pending("peer-1"));
+
+        outbox.ack(&msg_id);
+        assert!(!outbox.has_pending("peer-1"));
     }
 }
