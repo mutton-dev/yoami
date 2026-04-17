@@ -8,3 +8,10 @@ description = "Yoami CLI binary (p2p command)"
 [[bin]]
 name = "p2p"
 path = "src/main.rs"
+
+[dependencies]
+p2p-crypto = { path = "../p2p-crypto" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
