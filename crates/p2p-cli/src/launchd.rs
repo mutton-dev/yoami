@@ -41,6 +41,11 @@ pub fn generate_plist(daemon_path: &Path) -> String {
     <string>{log_dir}/.yoami/daemon.log</string>
     <key>StandardErrorPath</key>
     <string>{log_dir}/.yoami/daemon.err</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>YOAMI_TELEMETRY_ENABLED</key>
+        <string>0</string>
+    </dict>
 </dict>
 </plist>"#,
         label = LABEL,
