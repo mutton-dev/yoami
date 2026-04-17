@@ -1,5 +1,11 @@
 pub mod peer;
+pub mod sqlite;
+
 pub use peer::{AllowlistStatus, InMemoryAllowlistStore, PeerInfo};
+pub use sqlite::{
+    allowlist::SqliteAllowlistStore,
+    inbox::{InboxMessage, SqliteInbox},
+};
 
 #[cfg(test)]
 mod tests {
