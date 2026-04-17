@@ -70,6 +70,12 @@ pub enum PeerCommands {
     Block {
         peer_id: String,
     },
+    /// Approve a pending peer
+    Approve {
+        peer_id: String,
+    },
+    /// List pending peers awaiting approval
+    Pending,
 }
 
 pub fn build_ipc_request(method: &str, params: serde_json::Value, id: u64) -> serde_json::Value {
@@ -154,6 +160,15 @@ async fn main() -> Result<()> {
             }
             PeerCommands::Block { peer_id } => {
                 let resp = send_ipc("peer_block", serde_json::json!({"peer_id": peer_id})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            PeerCommands::Approve { peer_id } => {
+                let resp =
+                    send_ipc("peer.approve", serde_json::json!({"peer_id": peer_id})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            PeerCommands::Pending => {
+                let resp = send_ipc("peer.pending", serde_json::json!({})).await?;
                 println!("{}", serde_json::to_string_pretty(&resp)?);
             }
         },
