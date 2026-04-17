@@ -8,7 +8,9 @@ pub mod behaviour;
 pub mod command;
 pub mod error;
 pub mod ipc;
+pub mod mdns;
 pub mod state;
+pub mod telemetry;
 
 pub use command::NodeCommand;
 pub use error::DaemonError;
@@ -49,7 +51,7 @@ impl YoamiNode {
         use behaviour::YoamiBehaviour;
         use futures::StreamExt;
         use libp2p::swarm::SwarmEvent;
-        use libp2p::{identify, noise, ping, tcp, yamux, SwarmBuilder};
+        use libp2p::{identify, mdns, noise, ping, tcp, yamux, SwarmBuilder};
 
         let keypair = Libp2pKeypair::generate_ed25519();
         let local_peer_id = PeerId::from(keypair.public());
@@ -69,7 +71,15 @@ impl YoamiNode {
                     key.public(),
                 ));
                 let ping = ping::Behaviour::new(ping::Config::new());
-                YoamiBehaviour { identify, ping }
+                let mdns = mdns::tokio::Behaviour::new(
+                    mdns::Config::default(),
+                    key.public().to_peer_id(),
+                )?;
+                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(YoamiBehaviour {
+                    identify,
+                    ping,
+                    mdns,
+                })
             })
             .map_err(|e| DaemonError::BehaviourInit(e.to_string()))?
             .build();
@@ -96,6 +106,28 @@ impl YoamiNode {
                             }
                             Some(SwarmEvent::ConnectionClosed { peer_id, .. }) => {
                                 tracing::info!(%peer_id, "Connection closed");
+                            }
+                            Some(SwarmEvent::Behaviour(behaviour::YoamiBehaviourEvent::Mdns(
+                                mdns::Event::Discovered(list),
+                            ))) => {
+                                for (peer_id, addr) in list {
+                                    let discovered = crate::mdns::process_discovered(
+                                        peer_id,
+                                        std::iter::once(addr),
+                                    );
+                                    tracing::info!(
+                                        peer_id = %discovered.peer_id,
+                                        version = %discovered.version,
+                                        "mDNS peer discovered (pending approval)"
+                                    );
+                                }
+                            }
+                            Some(SwarmEvent::Behaviour(behaviour::YoamiBehaviourEvent::Mdns(
+                                mdns::Event::Expired(list),
+                            ))) => {
+                                for (peer_id, _) in list {
+                                    tracing::info!(%peer_id, "mDNS peer expired");
+                                }
                             }
                             Some(_) => {}
                             None => break,

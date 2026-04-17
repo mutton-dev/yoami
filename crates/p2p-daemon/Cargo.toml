@@ -27,6 +27,7 @@ libp2p = { version = "0.55", features = [
     "request-response",
     "tokio",
     "macros",
+    "mdns",
 ] }
 
 tokio = { version = "1", features = ["full"] }
@@ -37,3 +38,4 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 anyhow = "1"
 futures = "0.3"
+uuid = { version = "1", features = ["v4", "serde"] }
