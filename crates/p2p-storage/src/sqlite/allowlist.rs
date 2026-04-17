@@ -28,7 +28,7 @@ impl SqliteAllowlistStore {
                     name        TEXT NOT NULL,
                     addr        TEXT NOT NULL,
                     fingerprint TEXT NOT NULL,
-                    status      TEXT NOT NULL DEFAULT 'approved'
+                    status      TEXT NOT NULL DEFAULT 'pending'
                 );",
             )?;
             Ok(())
@@ -122,10 +122,59 @@ impl SqliteAllowlistStore {
             })
             .await
     }
+
+    pub async fn add_pending(&self, peer: &PeerInfo) -> Result<(), Error> {
+        let mut p = peer.clone();
+        p.status = AllowlistStatus::Pending;
+        self.add(&p).await
+    }
+
+    /// Promote a pending peer to approved. Returns false if peer is not pending.
+    pub async fn approve(&self, peer_id: &str) -> Result<bool, Error> {
+        let id = peer_id.to_string();
+        self.conn
+            .call(move |c| {
+                let updated = c.execute(
+                    "UPDATE peers SET status = 'approved' \
+                     WHERE peer_id = ?1 AND status = 'pending'",
+                    rusqlite::params![id],
+                )?;
+                Ok(updated > 0)
+            })
+            .await
+    }
+
+    pub async fn is_approved(&self, peer_id: &str) -> Result<bool, Error> {
+        self.is_allowed(peer_id).await
+    }
+
+    pub async fn list_pending(&self) -> Result<Vec<PeerInfo>, Error> {
+        self.conn
+            .call(|c| {
+                let mut stmt = c.prepare(
+                    "SELECT peer_id, name, addr, fingerprint, status \
+                     FROM peers WHERE status = 'pending'",
+                )?;
+                let peers = stmt
+                    .query_map([], |row| {
+                        Ok(PeerInfo {
+                            peer_id: row.get(0)?,
+                            name: row.get(1)?,
+                            addr: row.get(2)?,
+                            fingerprint: row.get(3)?,
+                            status: str_to_status(&row.get::<_, String>(4)?),
+                        })
+                    })?
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(peers)
+            })
+            .await
+    }
 }
 
 fn status_to_str(s: &AllowlistStatus) -> &'static str {
     match s {
+        AllowlistStatus::Pending => "pending",
         AllowlistStatus::Approved => "approved",
         AllowlistStatus::Blocked => "blocked",
     }
@@ -133,6 +182,7 @@ fn status_to_str(s: &AllowlistStatus) -> &'static str {
 
 fn str_to_status(s: &str) -> AllowlistStatus {
     match s {
+        "pending" => AllowlistStatus::Pending,
         "blocked" => AllowlistStatus::Blocked,
         _ => AllowlistStatus::Approved,
     }
@@ -172,5 +222,83 @@ mod tests {
             .unwrap();
         store.block("p1").await.unwrap();
         assert!(!store.is_allowed("p1").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn test_pending_peer_not_allowed() {
+        let store = SqliteAllowlistStore::new_in_memory().await.unwrap();
+        let peer = PeerInfo {
+            peer_id: "pending-001".to_string(),
+            name: "carol".to_string(),
+            addr: "".to_string(),
+            fingerprint: "".to_string(),
+            status: AllowlistStatus::Approved,
+        };
+        store.add_pending(&peer).await.unwrap();
+        assert!(!store.is_approved("pending-001").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn test_approve_pending_peer() {
+        let store = SqliteAllowlistStore::new_in_memory().await.unwrap();
+        let peer = PeerInfo {
+            peer_id: "pending-002".to_string(),
+            name: "dave".to_string(),
+            addr: "".to_string(),
+            fingerprint: "".to_string(),
+            status: AllowlistStatus::Approved,
+        };
+        store.add_pending(&peer).await.unwrap();
+        let approved = store.approve("pending-002").await.unwrap();
+        assert!(approved);
+        assert!(store.is_approved("pending-002").await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn test_list_pending_peers() {
+        let store = SqliteAllowlistStore::new_in_memory().await.unwrap();
+        for i in 0..3 {
+            let peer = PeerInfo {
+                peer_id: format!("peer-{i}"),
+                name: format!("peer-{i}"),
+                addr: "".to_string(),
+                fingerprint: "".to_string(),
+                status: AllowlistStatus::Approved,
+            };
+            store.add_pending(&peer).await.unwrap();
+        }
+        store
+            .add(&PeerInfo {
+                peer_id: "approved-peer".to_string(),
+                name: "approved".to_string(),
+                addr: "".to_string(),
+                fingerprint: "".to_string(),
+                status: AllowlistStatus::Approved,
+            })
+            .await
+            .unwrap();
+        let pending = store.list_pending().await.unwrap();
+        assert_eq!(pending.len(), 3);
+        assert!(pending.iter().all(|p| p.status == AllowlistStatus::Pending));
+    }
+
+    #[tokio::test]
+    async fn test_blocked_stays_blocked_after_approve_attempt() {
+        let store = SqliteAllowlistStore::new_in_memory().await.unwrap();
+        store
+            .add(&PeerInfo {
+                peer_id: "bad-peer".to_string(),
+                name: "eve".to_string(),
+                addr: "".to_string(),
+                fingerprint: "".to_string(),
+                status: AllowlistStatus::Blocked,
+            })
+            .await
+            .unwrap();
+        let promoted = store.approve("bad-peer").await.unwrap();
+        assert!(!promoted);
+        assert!(!store.is_approved("bad-peer").await.unwrap());
+        let got = store.get("bad-peer").await.unwrap().unwrap();
+        assert_eq!(got.status, AllowlistStatus::Blocked);
     }
 }

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum AllowlistStatus {
+    Pending,
     Approved,
     Blocked,
 }
@@ -56,6 +57,34 @@ impl InMemoryAllowlistStore {
         self.peers
             .values()
             .filter(|p| p.status == AllowlistStatus::Approved)
+            .collect()
+    }
+
+    pub fn add_pending(&mut self, peer: PeerInfo) {
+        let mut p = peer;
+        p.status = AllowlistStatus::Pending;
+        self.peers.insert(p.peer_id.clone(), p);
+    }
+
+    /// Promote a pending peer to approved. Returns false if peer is not pending.
+    pub fn approve(&mut self, peer_id: &str) -> bool {
+        if let Some(p) = self.peers.get_mut(peer_id) {
+            if p.status == AllowlistStatus::Pending {
+                p.status = AllowlistStatus::Approved;
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn is_approved(&self, peer_id: &str) -> bool {
+        self.is_allowed(peer_id)
+    }
+
+    pub fn list_pending(&self) -> Vec<&PeerInfo> {
+        self.peers
+            .values()
+            .filter(|p| p.status == AllowlistStatus::Pending)
             .collect()
     }
 }
