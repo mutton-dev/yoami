@@ -18,4 +18,11 @@ pub enum NodeCommand {
     AddPeer { peer_id: PeerId, addr: Multiaddr },
     /// Stop the actor loop.
     Shutdown,
+    /// Approve a pending peer.
+    ApprovePeer {
+        peer_id: String,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    /// List all pending peers.
+    ListPendingPeers { reply: oneshot::Sender<Vec<String>> },
 }

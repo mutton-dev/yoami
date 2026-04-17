@@ -36,14 +36,22 @@ pub struct JsonRpcError {
 
 impl JsonRpcResponse {
     pub fn success(id: u64, result: serde_json::Value) -> Self {
-        Self { jsonrpc: "2.0".into(), result: Some(result), error: None, id }
+        Self {
+            jsonrpc: "2.0".into(),
+            result: Some(result),
+            error: None,
+            id,
+        }
     }
 
     pub fn error(id: u64, code: i32, message: &str) -> Self {
         Self {
             jsonrpc: "2.0".into(),
             result: None,
-            error: Some(JsonRpcError { code, message: message.into() }),
+            error: Some(JsonRpcError {
+                code,
+                message: message.into(),
+            }),
             id,
         }
     }
@@ -56,8 +64,8 @@ pub async fn handle_connection(stream: UnixStream, cmd_tx: mpsc::Sender<NodeComm
     loop {
         let line_result = timeout(IPC_TIMEOUT, lines.next_line()).await;
         let line = match line_result {
-            Err(_) => break, // timeout
-            Ok(Err(_)) => break, // io error
+            Err(_) => break,       // timeout
+            Ok(Err(_)) => break,   // io error
             Ok(Ok(None)) => break, // EOF
             Ok(Ok(Some(l))) => l,
         };
@@ -81,6 +89,8 @@ async fn dispatch(req: JsonRpcRequest, _cmd_tx: &mpsc::Sender<NodeCommand>) -> J
         "peer_add" | "peer_list" | "peer_block" => {
             JsonRpcResponse::success(req.id, serde_json::json!({"ok": true}))
         }
+        "peer.approve" => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
+        "peer.pending" => JsonRpcResponse::success(req.id, serde_json::json!([])),
         _ => JsonRpcResponse::error(req.id, -32601, "Method not found"),
     }
 }

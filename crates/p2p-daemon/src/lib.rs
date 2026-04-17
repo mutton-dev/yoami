@@ -151,6 +151,12 @@ impl YoamiNode {
                             Some(NodeCommand::SendMessage { to: _, message: _, reply }) => {
                                 let _ = reply.send(Err("not implemented in T5".to_string()));
                             }
+                            Some(NodeCommand::ApprovePeer { peer_id: _, reply }) => {
+                                let _ = reply.send(Err("not implemented".to_string()));
+                            }
+                            Some(NodeCommand::ListPendingPeers { reply }) => {
+                                let _ = reply.send(vec![]);
+                            }
                         }
                     }
                 }
