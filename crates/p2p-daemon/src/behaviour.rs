@@ -8,7 +8,7 @@
 //! `request_response`; the codec types below are kept here so T6 can plug in
 //! without reshaping the actor.
 
-use libp2p::{identify, ping, swarm::NetworkBehaviour};
+use libp2p::{identify, mdns, ping, swarm::NetworkBehaviour};
 use p2p_protocol::Message;
 use serde::{Deserialize, Serialize};
 
@@ -24,4 +24,5 @@ pub struct YoamiResponse(pub bool);
 pub struct YoamiBehaviour {
     pub identify: identify::Behaviour,
     pub ping: ping::Behaviour,
+    pub mdns: mdns::tokio::Behaviour,
 }
