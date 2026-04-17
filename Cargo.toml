@@ -31,5 +31,6 @@ p2p-crypto = { path = "crates/p2p-crypto" }
 p2p-protocol = { path = "crates/p2p-protocol" }
 p2p-storage = { path = "crates/p2p-storage" }
 p2p-daemon = { path = "crates/p2p-daemon" }
+yoami-adapters = { path = "crates/yoami-adapters" }
 tokio = { version = "1", features = ["full"] }
 serde_json = "1"

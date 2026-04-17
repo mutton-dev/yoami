@@ -4009,6 +4009,7 @@ dependencies = [
  "p2p-storage",
  "serde_json",
  "tokio",
+ "yoami-adapters",
 ]
 
 [[package]]
