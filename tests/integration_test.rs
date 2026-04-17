@@ -73,10 +73,7 @@ fn test_allowlist_blocked_peer_denied() {
         status: AllowlistStatus::Approved,
     });
     store.block("bad-peer");
-    assert!(
-        !store.is_allowed("bad-peer"),
-        "blocked peer must be denied"
-    );
+    assert!(!store.is_allowed("bad-peer"), "blocked peer must be denied");
 }
 
 #[test]
@@ -97,7 +94,10 @@ fn test_oversized_message_rejected() {
     let big = "x".repeat(2 * 1024 * 1024); // 2 MiB > 1 MiB limit
     let result = Message::new_text("a", "b", &big, &kp);
     assert!(result.is_err(), "oversized message must be rejected");
-    assert!(matches!(result.unwrap_err(), ProtocolError::MessageTooLarge));
+    assert!(matches!(
+        result.unwrap_err(),
+        ProtocolError::MessageTooLarge
+    ));
 }
 
 #[test]
