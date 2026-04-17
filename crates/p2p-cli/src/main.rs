@@ -1,4 +1,5 @@
 pub mod launchd;
+pub mod systemd;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
