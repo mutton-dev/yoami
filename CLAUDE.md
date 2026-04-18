@@ -25,7 +25,7 @@
 
 
 **Project**: Yoami — Rust P2P AI Agent Communication Framework  
-**Version**: 1.0.0-draft  
+**Version**: 0.3.0  
 **Last Updated**: 2026-04-18  
 **Status**: Active development (Phase 1 implementation)
 

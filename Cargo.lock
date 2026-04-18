@@ -769,7 +769,7 @@ dependencies = [
 
 [[package]]
 name = "discovery-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "axum",
  "p2p-protocol",
@@ -2460,7 +2460,7 @@ checksum = "7c87def4c32ab89d880effc9e097653c8da5d6ef28e6b539d313baaacfbafcbe"
 
 [[package]]
 name = "p2p-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2475,7 +2475,7 @@ dependencies = [
 
 [[package]]
 name = "p2p-crypto"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -2489,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "p2p-daemon"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "base64",
@@ -2512,7 +2512,7 @@ dependencies = [
 
 [[package]]
 name = "p2p-protocol"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64",
  "p2p-crypto",
@@ -2525,7 +2525,7 @@ dependencies = [
 
 [[package]]
 name = "p2p-storage"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "rusqlite",
  "serde",
@@ -4585,7 +4585,7 @@ dependencies = [
 
 [[package]]
 name = "yoami"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "p2p-crypto",
  "p2p-daemon",
@@ -4598,7 +4598,7 @@ dependencies = [
 
 [[package]]
 name = "yoami-adapters"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
 ]
