@@ -17,9 +17,9 @@
 | `yoami-phase-2a-groups-files` | **完了** | ✅ | ✅ | ✅ | ✅ v0.2.0 |
 | `yoami-phase-2b-mcp-rebrand` | **完了** | ✅ | ✅ | ✅ | ✅ v0.2.0 |
 | `yoami-phase-3-wan-a2a` | **完了** | ✅ | ✅ | ✅ | ✅ v0.3.0 |
-| `yoami-phase-4-cloud` | **Requirements** | ✅ | ⬜ | ⬜ | 🚧 進行中 |
+| `yoami-phase-4-cloud` | **実装中** | ✅ | ✅ | ✅ | 🚧 Sprint 1 |
 
-次のアクション: Phase 4 Design フェーズ（`/kiro:spec-design yoami-phase-4-cloud`）。
+次のアクション: Phase 4 実装（Sprint 1 から）。`/kiro:spec-impl yoami-phase-4-cloud T4-1` で開始。
 
 ---
 
