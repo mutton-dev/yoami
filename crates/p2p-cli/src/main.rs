@@ -86,6 +86,8 @@ pub enum DaemonCommands {
     Status,
     InstallService,
     UninstallService,
+    /// Start MCP server on stdio
+    Mcp,
 }
 
 #[derive(Subcommand)]
@@ -267,6 +269,9 @@ async fn main() -> Result<()> {
             }
             DaemonCommands::InstallService => launchd::install_service()?,
             DaemonCommands::UninstallService => launchd::uninstall_service()?,
+            DaemonCommands::Mcp => {
+                p2p_daemon::mcp::run_mcp_server().await?;
+            }
         },
     }
     Ok(())

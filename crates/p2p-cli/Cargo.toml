@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 p2p-crypto = { path = "../p2p-crypto" }
+p2p-daemon = { path = "../p2p-daemon" }
 clap = { version = "4", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }

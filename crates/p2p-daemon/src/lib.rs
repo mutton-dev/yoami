@@ -10,6 +10,7 @@ pub mod error;
 pub mod file_transfer;
 pub mod gossipsub;
 pub mod ipc;
+pub mod mcp;
 pub mod mdns;
 pub mod state;
 pub mod telemetry;
