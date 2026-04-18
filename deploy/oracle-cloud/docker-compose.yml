@@ -1,36 +1,4 @@
 services:
-  yoami-cloud-api:
-    build:
-      context: ../../../yoami-cloud
-      dockerfile: Dockerfile
-    command: /usr/local/bin/yoami-cloud-api
-    restart: unless-stopped
-    environment:
-      DATABASE_URL: sqlite:/data/yoami-cloud.db
-      BIND_ADDR: 0.0.0.0:3000
-      JWT_SECRET: ${JWT_SECRET}
-      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
-      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-      STRIPE_PRICE_INDIVIDUAL: ${STRIPE_PRICE_INDIVIDUAL:-}
-      STRIPE_PRICE_TEAM: ${STRIPE_PRICE_TEAM:-}
-      RUST_LOG: info
-    volumes:
-      - cloud-data:/data
-    networks:
-      - internal
-
-  yoami-discovery:
-    build:
-      context: ../..
-      dockerfile: crates/discovery-server/Dockerfile
-    restart: unless-stopped
-    environment:
-      YOAMI_DISCOVERY_ADDR: 0.0.0.0:8080
-      YOAMI_CLOUD_URL: http://yoami-cloud-api:3000
-      RUST_LOG: info
-    networks:
-      - internal
-
   yoami-relay:
     build:
       context: ../..
@@ -56,8 +24,6 @@ services:
       - certbot-www:/var/www/certbot:ro
       - certbot-certs:/etc/letsencrypt:ro
     depends_on:
-      - yoami-cloud-api
-      - yoami-discovery
       - yoami-relay
     networks:
       - internal
@@ -75,7 +41,6 @@ services:
              done"
 
 volumes:
-  cloud-data:
   certbot-www:
   certbot-certs:
 
