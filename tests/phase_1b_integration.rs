@@ -222,7 +222,10 @@ fn test_telemetry_sender_disabled_returns_none() {
         timestamp: 0,
     };
     let result = rt.block_on(async { sender.try_send(event).await });
-    assert!(result.is_none(), "disabled sender must return None (no network call)");
+    assert!(
+        result.is_none(),
+        "disabled sender must return None (no network call)"
+    );
 }
 
 // ── Full Phase 1b acceptance criteria summary ────────────────────────────────

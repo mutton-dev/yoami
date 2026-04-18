@@ -7,6 +7,8 @@
 pub mod behaviour;
 pub mod command;
 pub mod error;
+pub mod file_transfer;
+pub mod gossipsub;
 pub mod ipc;
 pub mod mdns;
 pub mod state;
@@ -51,7 +53,7 @@ impl YoamiNode {
         use behaviour::YoamiBehaviour;
         use futures::StreamExt;
         use libp2p::swarm::SwarmEvent;
-        use libp2p::{identify, mdns, noise, ping, tcp, yamux, SwarmBuilder};
+        use libp2p::{gossipsub as gs, identify, mdns, noise, ping, tcp, yamux, SwarmBuilder};
 
         let keypair = Libp2pKeypair::generate_ed25519();
         let local_peer_id = PeerId::from(keypair.public());
@@ -75,10 +77,17 @@ impl YoamiNode {
                     mdns::Config::default(),
                     key.public().to_peer_id(),
                 )?;
+                let gossipsub_config = gs::ConfigBuilder::default()
+                    .build()
+                    .expect("valid gossipsub config");
+                let gossipsub_behaviour =
+                    gs::Behaviour::new(gs::MessageAuthenticity::RandomAuthor, gossipsub_config)
+                        .expect("gossipsub init");
                 Ok::<_, Box<dyn std::error::Error + Send + Sync>>(YoamiBehaviour {
                     identify,
                     ping,
                     mdns,
+                    gossipsub: gossipsub_behaviour,
                 })
             })
             .map_err(|e| DaemonError::BehaviourInit(e.to_string()))?
@@ -92,6 +101,7 @@ impl YoamiNode {
             .map_err(|e| DaemonError::Listen(e.to_string()))?;
 
         let (tx, mut rx) = mpsc::channel::<NodeCommand>(32);
+        let mut channel_mgr = crate::gossipsub::ChannelManager::new();
 
         tokio::spawn(async move {
             loop {
@@ -129,6 +139,14 @@ impl YoamiNode {
                                     tracing::info!(%peer_id, "mDNS peer expired");
                                 }
                             }
+                            Some(SwarmEvent::Behaviour(behaviour::YoamiBehaviourEvent::Gossipsub(
+                                gs::Event::Message { message, .. },
+                            ))) => {
+                                tracing::info!(
+                                    topic = %message.topic.as_str(),
+                                    "gossipsub channel message received"
+                                );
+                            }
                             Some(_) => {}
                             None => break,
                         }
@@ -156,6 +174,34 @@ impl YoamiNode {
                             }
                             Some(NodeCommand::ListPendingPeers { reply }) => {
                                 let _ = reply.send(vec![]);
+                            }
+                            Some(NodeCommand::ChannelJoin { name, reply }) => {
+                                let topic = crate::gossipsub::ChannelManager::topic(&name);
+                                match swarm.behaviour_mut().gossipsub.subscribe(&topic) {
+                                    Ok(_) => {
+                                        channel_mgr.join(&name);
+                                        let _ = reply.send(Ok(()));
+                                    }
+                                    Err(e) => {
+                                        let _ = reply.send(Err(e.to_string()));
+                                    }
+                                }
+                            }
+                            Some(NodeCommand::ChannelLeave { name, reply }) => {
+                                let topic = crate::gossipsub::ChannelManager::topic(&name);
+                                swarm.behaviour_mut().gossipsub.unsubscribe(&topic);
+                                channel_mgr.leave(&name);
+                                let _ = reply.send(Ok(()));
+                            }
+                            Some(NodeCommand::ChannelSend { name, message, reply }) => {
+                                let topic = crate::gossipsub::ChannelManager::topic(&name);
+                                match swarm.behaviour_mut().gossipsub.publish(topic, message.as_bytes()) {
+                                    Ok(_) => { let _ = reply.send(Ok(())); }
+                                    Err(e) => { let _ = reply.send(Err(e.to_string())); }
+                                }
+                            }
+                            Some(NodeCommand::ChannelList { reply }) => {
+                                let _ = reply.send(channel_mgr.list());
                             }
                         }
                     }

@@ -45,6 +45,38 @@ pub enum Commands {
     },
     /// Show node status
     Status,
+    /// Channel operations
+    Channel {
+        #[command(subcommand)]
+        action: ChannelCommands,
+    },
+    /// File transfer operations
+    File {
+        #[command(subcommand)]
+        action: FileCommands,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum ChannelCommands {
+    /// Join a channel
+    Join { name: String },
+    /// Leave a channel
+    Leave { name: String },
+    /// Send a message to a channel
+    Send { name: String, message: String },
+    /// List joined channels
+    List,
+}
+
+#[derive(Subcommand)]
+pub enum FileCommands {
+    /// Offer a file to a peer
+    Offer { peer_id: String, path: String },
+    /// Accept a file offer
+    Accept { offer_id: String },
+    /// List pending file offers
+    List,
 }
 
 #[derive(Subcommand)]
@@ -169,6 +201,47 @@ async fn main() -> Result<()> {
             }
             PeerCommands::Pending => {
                 let resp = send_ipc("peer.pending", serde_json::json!({})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+        },
+        Commands::Channel { action } => match action {
+            ChannelCommands::Join { name } => {
+                let resp = send_ipc("channel.join", serde_json::json!({"name": name})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            ChannelCommands::Leave { name } => {
+                let resp = send_ipc("channel.leave", serde_json::json!({"name": name})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            ChannelCommands::Send { name, message } => {
+                let resp = send_ipc(
+                    "channel.send",
+                    serde_json::json!({"name": name, "message": message}),
+                )
+                .await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            ChannelCommands::List => {
+                let resp = send_ipc("channel.list", serde_json::json!({})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+        },
+        Commands::File { action } => match action {
+            FileCommands::Offer { peer_id, path } => {
+                let resp = send_ipc(
+                    "file.offer",
+                    serde_json::json!({"peer_id": peer_id, "path": path}),
+                )
+                .await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            FileCommands::Accept { offer_id } => {
+                let resp =
+                    send_ipc("file.accept", serde_json::json!({"offer_id": offer_id})).await?;
+                println!("{}", serde_json::to_string_pretty(&resp)?);
+            }
+            FileCommands::List => {
+                let resp = send_ipc("file.list", serde_json::json!({})).await?;
                 println!("{}", serde_json::to_string_pretty(&resp)?);
             }
         },

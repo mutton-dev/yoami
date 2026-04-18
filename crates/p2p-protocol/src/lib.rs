@@ -1,6 +1,7 @@
 //! p2p-protocol: Yoami wire format, signing, and validation.
 
 pub mod error;
+pub mod file;
 pub mod message;
 
 pub use error::ProtocolError;

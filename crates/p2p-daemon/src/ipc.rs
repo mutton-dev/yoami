@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::time::{timeout, Duration};
 use tracing::{error, info};
 
@@ -82,7 +82,7 @@ pub async fn handle_connection(stream: UnixStream, cmd_tx: mpsc::Sender<NodeComm
     }
 }
 
-async fn dispatch(req: JsonRpcRequest, _cmd_tx: &mpsc::Sender<NodeCommand>) -> JsonRpcResponse {
+async fn dispatch(req: JsonRpcRequest, cmd_tx: &mpsc::Sender<NodeCommand>) -> JsonRpcResponse {
     match req.method.as_str() {
         "status" => JsonRpcResponse::success(req.id, serde_json::json!({"status": "running"})),
         "send" => JsonRpcResponse::success(req.id, serde_json::json!({"queued": true})),
@@ -91,6 +91,72 @@ async fn dispatch(req: JsonRpcRequest, _cmd_tx: &mpsc::Sender<NodeCommand>) -> J
         }
         "peer.approve" => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
         "peer.pending" => JsonRpcResponse::success(req.id, serde_json::json!([])),
+        "channel.join" => {
+            let name = req.params["name"].as_str().unwrap_or("").to_string();
+            let (tx_reply, rx_reply) = oneshot::channel();
+            let _ = cmd_tx
+                .send(NodeCommand::ChannelJoin {
+                    name,
+                    reply: tx_reply,
+                })
+                .await;
+            match rx_reply.await {
+                Ok(Ok(())) => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
+                Ok(Err(e)) => JsonRpcResponse::error(req.id, -32000, &e),
+                Err(_) => JsonRpcResponse::error(req.id, -32000, "channel closed"),
+            }
+        }
+        "channel.leave" => {
+            let name = req.params["name"].as_str().unwrap_or("").to_string();
+            let (tx_reply, rx_reply) = oneshot::channel();
+            let _ = cmd_tx
+                .send(NodeCommand::ChannelLeave {
+                    name,
+                    reply: tx_reply,
+                })
+                .await;
+            match rx_reply.await {
+                Ok(Ok(())) => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
+                Ok(Err(e)) => JsonRpcResponse::error(req.id, -32000, &e),
+                Err(_) => JsonRpcResponse::error(req.id, -32000, "channel closed"),
+            }
+        }
+        "channel.send" => {
+            let name = req.params["name"].as_str().unwrap_or("").to_string();
+            let message = req.params["message"].as_str().unwrap_or("").to_string();
+            let (tx_reply, rx_reply) = oneshot::channel();
+            let _ = cmd_tx
+                .send(NodeCommand::ChannelSend {
+                    name,
+                    message,
+                    reply: tx_reply,
+                })
+                .await;
+            match rx_reply.await {
+                Ok(Ok(())) => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
+                Ok(Err(e)) => JsonRpcResponse::error(req.id, -32000, &e),
+                Err(_) => JsonRpcResponse::error(req.id, -32000, "channel closed"),
+            }
+        }
+        "channel.list" => {
+            let (tx_reply, rx_reply) = oneshot::channel();
+            let _ = cmd_tx
+                .send(NodeCommand::ChannelList { reply: tx_reply })
+                .await;
+            match rx_reply.await {
+                Ok(channels) => JsonRpcResponse::success(req.id, serde_json::json!(channels)),
+                Err(_) => JsonRpcResponse::error(req.id, -32000, "channel closed"),
+            }
+        }
+        "file.offer" => {
+            let offer_id = uuid::Uuid::new_v4().to_string();
+            JsonRpcResponse::success(
+                req.id,
+                serde_json::json!({"ok": true, "offer_id": offer_id}),
+            )
+        }
+        "file.accept" => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
+        "file.list" => JsonRpcResponse::success(req.id, serde_json::json!([])),
         _ => JsonRpcResponse::error(req.id, -32601, "Method not found"),
     }
 }

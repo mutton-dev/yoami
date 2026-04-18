@@ -25,4 +25,22 @@ pub enum NodeCommand {
     },
     /// List all pending peers.
     ListPendingPeers { reply: oneshot::Sender<Vec<String>> },
+    /// Join a gossipsub channel.
+    ChannelJoin {
+        name: String,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    /// Leave a gossipsub channel.
+    ChannelLeave {
+        name: String,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    /// Publish a message to a gossipsub channel.
+    ChannelSend {
+        name: String,
+        message: String,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    /// List currently joined channels.
+    ChannelList { reply: oneshot::Sender<Vec<String>> },
 }
