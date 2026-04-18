@@ -1,7 +1,9 @@
+pub mod aider;
 pub mod codex;
 pub mod gemini;
 pub mod skill;
 
+pub use aider::{wrap_for_aider, AIDER_SKILL_MANIFEST};
 pub use codex::{wrap_for_codex, CODEX_SKILL_MANIFEST};
 pub use gemini::{wrap_for_gemini, GEMINI_SKILL_MANIFEST};
 pub use skill::{wrap_untrusted_message, SKILL_MANIFEST};

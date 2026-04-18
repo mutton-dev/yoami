@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.2.0 — 2026-04-18 (Phase 2b: MCP server + Aider adapter)
+
+### 新機能
+
+**MCP server**
+- `p2p daemon mcp` コマンドで MCP server 起動
+- 6 ツール公開: p2p_send / p2p_recv / p2p_status / p2p_peer_list / p2p_channel_send / p2p_file_offer
+- Claude Code / Cline から直接 daemon 操作可能
+
+**Aider CLI adapter**
+- `crates/yoami-adapters/src/aider.rs` — AIDER_SKILL_MANIFEST + wrap_for_aider
+- `[YOAMI/AIDER]` プリフェース + injection 防御
+
+**gossipsub チャンネル** (Phase 2a から繰り越し)
+- `p2p channel join|leave|send|list <name>`
+- トピック形式: `yoami/channel/<name>`
+
+**ファイル転送** (Phase 2a から繰り越し)
+- `p2p file offer|accept|list`
+- 256 KiB チャンク + SHA-256 検証
+
+**Tier 2 adapters** (Phase 2a から繰り越し)
+- Gemini CLI adapter + Codex CLI adapter
+
+### テスト
+
+- Phase 2a 統合テスト: 15 件 (`tests/phase_2a_integration.rs`)
+- 全体: 120 テスト pass（目標）
+
+---
+
 ## v0.1b — 2026-04-18 (Phase 1b: LAN Comfort + Claude Code Skill)
 
 ### 新機能
