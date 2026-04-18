@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.3.0 — 2026-04-18 (Phase 3: WAN + A2A + 鍵ローテーション)
+
+### 新機能
+
+**Circuit Relay v2 + DCUtR (WAN)**
+- libp2p `relay` + `dcutr` feature を p2p-daemon に追加
+- `YoamiBehaviour` に `relay_client` + `dcutr` フィールド追加
+- `relay::client::Event::ReservationReqAccepted` / `dcutr::Event` のログ処理
+- `NodeCommand::RelayConnect { relay_addr }` — relay サーバーへの接続コマンド
+
+**A2A Agent Card + Discovery Server**
+- `crates/p2p-protocol/src/a2a.rs` — `AgentCard` 構造体 (agent_id, name, peer_id, version, capabilities, endpoint)
+- `crates/discovery-server` — axum 0.8 HTTP API (全面刷新)
+  - `POST /a2a/register`, `GET /a2a/directory`, `GET /a2a/lookup?name=`, `DELETE /a2a/unregister?agent_id=`
+  - `GET /health`
+
+**鍵ローテーション + 失効リスト**
+- `crates/p2p-crypto/src/rotation.rs` — `RevocationList` + `rotate_keypair()` + `pubkey_to_hex()`
+- 失効リスト JSON シリアライズ対応 (`~/.local/share/yoami/revoked.json`)
+- CLI コマンド: `p2p key rotate` / `p2p key revoke <hex>` / `p2p key list-revoked`
+
+### テスト
+
+- Phase 3 統合テスト: 10 件 (`tests/phase_3_integration.rs`)
+- 全体: **141 テスト pass**（0 failed）
+
+---
+
 ## v0.2.0 — 2026-04-18 (Phase 2b: MCP server + Aider adapter)
 
 ### 新機能
