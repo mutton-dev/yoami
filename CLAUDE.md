@@ -17,8 +17,9 @@
 | `yoami-phase-2a-groups-files` | **完了** | ✅ | ✅ | ✅ | ✅ v0.2.0 |
 | `yoami-phase-2b-mcp-rebrand` | **完了** | ✅ | ✅ | ✅ | ✅ v0.2.0 |
 | `yoami-phase-3-wan-a2a` | **完了** | ✅ | ✅ | ✅ | ✅ v0.3.0 |
+| `yoami-phase-4-cloud` | **Requirements** | ✅ | ⬜ | ⬜ | 🚧 進行中 |
 
-次のアクション: なし（全フェーズ実装済み）。次は crates.io 公開 or Phase 4 検討。
+次のアクション: Phase 4 Design フェーズ（`/kiro:spec-design yoami-phase-4-cloud`）。
 
 ---
 

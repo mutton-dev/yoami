@@ -1,0 +1,17 @@
+{
+  "feature": "yoami-phase-4-cloud",
+  "title": "Phase 4: Yoami Cloud — SaaS 管理サービス層",
+  "created_at": "2026-04-18",
+  "updated_at": "2026-04-18",
+  "language": "ja",
+  "phase": "requirements",
+  "approvals": {
+    "requirements": true,
+    "design": false,
+    "tasks": false
+  },
+  "progress": {
+    "total": 0,
+    "completed": 0
+  }
+}
