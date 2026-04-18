@@ -25,18 +25,19 @@
 **新規リポジトリ**: `yoami-cloud`（`yoami` とは別管理）
 
 **Deliverables**:
-- [ ] Cargo.toml: axum 0.8, sqlx（sqlite feature）, argon2, uuid, serde_json
-- [ ] `migrations/001_init.sql`: users / api_keys / key_backups / rate_limits テーブル
-- [ ] `src/db.rs`: sqlx connection pool + migration 自動実行
-- [ ] `src/auth.rs`:
+- [x] Cargo.toml: axum 0.8, sqlx（sqlite feature）, argon2, uuid, serde_json
+- [x] `migrations/001_init.sql`: users / api_keys / key_backups テーブル
+- [x] `src/db.rs`: sqlx connection pool + migration 自動実行
+- [x] `src/auth.rs`:
   - `POST /auth/register` — argon2id ハッシュ保存
   - `POST /auth/login` — JWT 発行（jsonwebtoken crate）
   - `GET  /api-keys` — 一覧
   - `POST /api-keys` — raw key 生成 + SHA-256 hash 保存（raw key は 1 度だけ返す）
-  - `DELETE /api-keys/:id`
-- [ ] `src/main.rs`: axum router 組み立て + 起動
-- [ ] `GET /health` エンドポイント
-- [ ] ユニットテスト: 各エンドポイント happy path 検証
+  - `DELETE /api-keys/{id}`
+  - `PUT/GET /backup/keystore` — ゼロ知識バックアップ
+- [x] `src/main.rs`: axum router 組み立て + 起動
+- [x] `GET /health` エンドポイント
+- [x] ユニットテスト: 6 件 pass
 
 **依存**: なし
 
