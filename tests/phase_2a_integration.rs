@@ -1,10 +1,10 @@
 // Phase 2a integration tests: gossipsub channels, file transfer, Tier 2 adapters.
 
-use p2p_daemon::gossipsub::ChannelManager;
 use p2p_daemon::file_transfer::FileOfferStore;
-use p2p_protocol::file::{FileTransferError, MAX_FILE_SIZE, CHUNK_SIZE};
-use yoami_adapters::gemini::wrap_for_gemini;
+use p2p_daemon::gossipsub::ChannelManager;
+use p2p_protocol::file::{FileTransferError, CHUNK_SIZE, MAX_FILE_SIZE};
 use yoami_adapters::codex::wrap_for_codex;
+use yoami_adapters::gemini::wrap_for_gemini;
 
 // ── gossipsub channel ────────────────────────────────────────────────────────
 
@@ -73,9 +73,7 @@ fn test_file_transfer_full_flow() {
     let original: Vec<u8> = (0u8..=255).cycle().take(512 * 1024).collect(); // 512 KiB
     std::fs::write(&tmp, &original).unwrap();
 
-    let (offer, chunks) = FileOfferStore::prepare_offer(
-        "agent-a", tmp.to_str().unwrap()
-    ).unwrap();
+    let (offer, chunks) = FileOfferStore::prepare_offer("agent-a", tmp.to_str().unwrap()).unwrap();
 
     assert_eq!(offer.total_chunks, 2); // 512 KiB / 256 KiB = 2 chunks
     let offer_id = offer.offer_id.clone();
@@ -114,9 +112,8 @@ fn test_tampered_chunk_rejected() {
     let data = vec![42u8; CHUNK_SIZE]; // exactly 1 chunk
     std::fs::write(&tmp, &data).unwrap();
 
-    let (offer, mut chunks) = FileOfferStore::prepare_offer(
-        "peer-x", tmp.to_str().unwrap()
-    ).unwrap();
+    let (offer, mut chunks) =
+        FileOfferStore::prepare_offer("peer-x", tmp.to_str().unwrap()).unwrap();
 
     chunks[0].data[100] ^= 0xAB; // tamper
 
@@ -124,7 +121,10 @@ fn test_tampered_chunk_rejected() {
     store.register_offer(offer);
     let result = store.receive_chunk(chunks.remove(0));
 
-    assert!(matches!(result, Err(FileTransferError::ChunkHashMismatch { .. })));
+    assert!(matches!(
+        result,
+        Err(FileTransferError::ChunkHashMismatch { .. })
+    ));
 
     std::fs::remove_file(&tmp).ok();
 }

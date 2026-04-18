@@ -72,8 +72,8 @@ step "4. Channel send"
 resp=$(pa channel send general "hello from node-a")
 if echo "$resp" | jq -e '.result.ok == true' >/dev/null 2>&1; then
     pass "node-a channel send (delivered)"
-elif echo "$resp" | jq -r '.error.message' 2>/dev/null | grep -q "InsufficientPeers"; then
-    pass "node-a channel send (published, InsufficientPeers — expected without connected peers)"
+elif echo "$resp" | jq -r '.error.message' 2>/dev/null | grep -qE "InsufficientPeers|NoPeersSubscribedToTopic"; then
+    pass "node-a channel send (published, no peers — expected without connected peers)"
 else
     fail "node-a channel send unexpected error: $resp"
 fi
@@ -83,8 +83,8 @@ assert_json "node-b join general" "$resp" ".result.ok" "true"
 resp=$(pb channel send general "hello from node-b")
 if echo "$resp" | jq -e '.result.ok == true' >/dev/null 2>&1; then
     pass "node-b channel send (delivered)"
-elif echo "$resp" | jq -r '.error.message' 2>/dev/null | grep -q "InsufficientPeers"; then
-    pass "node-b channel send (published, InsufficientPeers — expected without connected peers)"
+elif echo "$resp" | jq -r '.error.message' 2>/dev/null | grep -qE "InsufficientPeers|NoPeersSubscribedToTopic"; then
+    pass "node-b channel send (published, no peers — expected without connected peers)"
 else
     fail "node-b channel send unexpected error: $resp"
 fi

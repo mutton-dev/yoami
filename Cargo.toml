@@ -22,7 +22,7 @@ version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/yoami-project/yoami"
-rust-version = "1.80"
+rust-version = "1.85"
 
 [workspace.dependencies]
 # Phase 1 dependencies added in subsequent tasks
