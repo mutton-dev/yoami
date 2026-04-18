@@ -1,0 +1,88 @@
+version: "3.9"
+
+# Yoami Docker E2E test environment
+# Usage: docker compose up --abort-on-container-exit --exit-code-from test-runner
+
+services:
+  node-a:
+    build: .
+    command: ["-c", "p2p init && p2p-daemon"]
+    environment:
+      RUST_LOG: info
+      YOAMI_LISTEN: /ip4/0.0.0.0/tcp/4545
+      YOAMI_SOCKET: /sockets/node-a.sock
+      YOAMI_PEER_INFO: /sockets/node-a-info.json
+    volumes:
+      - sockets:/sockets
+      - yoami-a:/root/.local/share/yoami
+    networks:
+      - yoami-net
+    healthcheck:
+      test: ["CMD", "test", "-S", "/sockets/node-a.sock"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  node-b:
+    build: .
+    command: ["-c", "p2p init && p2p-daemon"]
+    environment:
+      RUST_LOG: info
+      YOAMI_LISTEN: /ip4/0.0.0.0/tcp/4545
+      YOAMI_SOCKET: /sockets/node-b.sock
+      YOAMI_PEER_INFO: /sockets/node-b-info.json
+    volumes:
+      - sockets:/sockets
+      - yoami-b:/root/.local/share/yoami
+    networks:
+      - yoami-net
+    healthcheck:
+      test: ["CMD", "test", "-S", "/sockets/node-b.sock"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  discovery:
+    build: .
+    command: ["-c", "discovery-server"]
+    environment:
+      RUST_LOG: info
+    ports:
+      - "8080:8080"
+    networks:
+      - yoami-net
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  test-runner:
+    build: .
+    command: ["/scripts/docker-e2e.sh"]
+    depends_on:
+      node-a:
+        condition: service_healthy
+      node-b:
+        condition: service_healthy
+      discovery:
+        condition: service_healthy
+    environment:
+      NODE_A_SOCKET: /sockets/node-a.sock
+      NODE_B_SOCKET: /sockets/node-b.sock
+      NODE_A_INFO: /sockets/node-a-info.json
+      NODE_B_INFO: /sockets/node-b-info.json
+      DISCOVERY_URL: http://discovery:8080
+    volumes:
+      - sockets:/sockets
+    networks:
+      - yoami-net
+
+volumes:
+  sockets:
+  yoami-a:
+  yoami-b:
+
+networks:
+  yoami-net:
+    driver: bridge
