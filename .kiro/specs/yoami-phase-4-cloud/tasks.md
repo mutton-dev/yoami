@@ -7,14 +7,14 @@
 **対象ファイル**: `crates/discovery-server/src/main.rs`
 
 **Deliverables**:
-- [ ] `TenantInfo { tenant_id, plan, daily_limit }` 構造体追加
-- [ ] `AuthLayer { keys: Arc<RwLock<HashMap<String, TenantInfo>>> }` 追加
-- [ ] `AppState.directory` を `HashMap<tenant_id, HashMap<agent_id, AgentCard>>` に変更
-- [ ] `X-Api-Key` ヘッダー抽出 axum middleware 実装
-- [ ] API key なし → `"public"` テナント（後方互換）
-- [ ] API key あり → テナント専用 namespace
-- [ ] 日次レート制限カウンタ（メモリ実装、インプロセス）
-- [ ] 既存テスト全 pass 維持 + multi-tenant テスト 5 件追加
+- [x] `TenantInfo { tenant_id, plan, daily_limit }` 構造体追加
+- [x] `AuthLayer { keys: Arc<RwLock<HashMap<String, TenantInfo>>> }` 追加
+- [x] `AppState.directory` を `HashMap<tenant_id, HashMap<agent_id, AgentCard>>` に変更
+- [x] `X-Api-Key` ヘッダー抽出 axum middleware 実装
+- [x] API key なし → `"public"` テナント（後方互換）
+- [x] API key あり → テナント専用 namespace
+- [x] 日次レート制限カウンタ（メモリ実装、インプロセス）
+- [x] 既存テスト全 pass 維持 + multi-tenant テスト 5 件追加
 
 **依存**: なし
 
