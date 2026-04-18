@@ -1,0 +1,84 @@
+services:
+  yoami-cloud-api:
+    build:
+      context: ../../../yoami-cloud
+      dockerfile: Dockerfile
+    command: /usr/local/bin/yoami-cloud-api
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: sqlite:/data/yoami-cloud.db
+      BIND_ADDR: 0.0.0.0:3000
+      JWT_SECRET: ${JWT_SECRET}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_INDIVIDUAL: ${STRIPE_PRICE_INDIVIDUAL:-}
+      STRIPE_PRICE_TEAM: ${STRIPE_PRICE_TEAM:-}
+      RUST_LOG: info
+    volumes:
+      - cloud-data:/data
+    networks:
+      - internal
+
+  yoami-discovery:
+    build:
+      context: ../..
+      dockerfile: crates/discovery-server/Dockerfile
+    restart: unless-stopped
+    environment:
+      YOAMI_DISCOVERY_ADDR: 0.0.0.0:8080
+      YOAMI_CLOUD_URL: http://yoami-cloud-api:3000
+      RUST_LOG: info
+    networks:
+      - internal
+
+  yoami-relay:
+    build:
+      context: ../..
+      dockerfile: crates/p2p-daemon/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4545:4545"
+    environment:
+      YOAMI_RELAY_PORT: 4545
+      YOAMI_RELAY_HTTP_PORT: 4546
+      RUST_LOG: info
+    networks:
+      - internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - certbot-www:/var/www/certbot:ro
+      - certbot-certs:/etc/letsencrypt:ro
+    depends_on:
+      - yoami-cloud-api
+      - yoami-discovery
+      - yoami-relay
+    networks:
+      - internal
+
+  certbot:
+    image: certbot/certbot:latest
+    volumes:
+      - certbot-www:/var/www/certbot
+      - certbot-certs:/etc/letsencrypt
+    entrypoint: >
+      sh -c "trap exit TERM;
+             while :; do
+               certbot renew --webroot -w /var/www/certbot --quiet;
+               sleep 12h & wait $${!};
+             done"
+
+volumes:
+  cloud-data:
+  certbot-www:
+  certbot-certs:
+
+networks:
+  internal:
+    driver: bridge
