@@ -157,6 +157,31 @@ async fn dispatch(req: JsonRpcRequest, cmd_tx: &mpsc::Sender<NodeCommand>) -> Js
         }
         "file.accept" => JsonRpcResponse::success(req.id, serde_json::json!({"ok": true})),
         "file.list" => JsonRpcResponse::success(req.id, serde_json::json!([])),
+        "relay.connect" => {
+            let addr_str = req.params["addr"].as_str().unwrap_or("").to_string();
+            match addr_str.parse::<libp2p::Multiaddr>() {
+                Ok(relay_addr) => {
+                    let (tx_reply, rx_reply) = oneshot::channel();
+                    match cmd_tx
+                        .send(NodeCommand::RelayConnect {
+                            relay_addr,
+                            reply: tx_reply,
+                        })
+                        .await
+                    {
+                        Ok(_) => match rx_reply.await {
+                            Ok(Ok(_)) => {
+                                JsonRpcResponse::success(req.id, serde_json::json!({"ok": true}))
+                            }
+                            Ok(Err(e)) => JsonRpcResponse::error(req.id, -32000, &e),
+                            Err(_) => JsonRpcResponse::error(req.id, -32000, "channel closed"),
+                        },
+                        Err(_) => JsonRpcResponse::error(req.id, -32000, "daemon unavailable"),
+                    }
+                }
+                Err(e) => JsonRpcResponse::error(req.id, -32602, &e.to_string()),
+            }
+        }
         _ => JsonRpcResponse::error(req.id, -32601, "Method not found"),
     }
 }

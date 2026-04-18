@@ -1,3 +1,4 @@
+use hex;
 use p2p_protocol::file::{FileChunk, FileOffer, FileTransferError, CHUNK_SIZE, MAX_FILE_SIZE};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -136,7 +137,7 @@ impl FileOfferStore {
 fn hex_sha256(data: &[u8]) -> String {
     let mut hasher = Sha256::new();
     hasher.update(data);
-    format!("{:x}", hasher.finalize())
+    hex::encode(hasher.finalize())
 }
 
 #[cfg(test)]

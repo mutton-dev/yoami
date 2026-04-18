@@ -54,7 +54,9 @@ impl YoamiNode {
         use behaviour::YoamiBehaviour;
         use futures::StreamExt;
         use libp2p::swarm::SwarmEvent;
-        use libp2p::{gossipsub as gs, identify, mdns, noise, ping, tcp, yamux, SwarmBuilder};
+        use libp2p::{
+            dcutr, gossipsub as gs, identify, mdns, noise, ping, tcp, yamux, SwarmBuilder,
+        };
 
         let keypair = Libp2pKeypair::generate_ed25519();
         let local_peer_id = PeerId::from(keypair.public());
@@ -68,7 +70,9 @@ impl YoamiNode {
                 yamux::Config::default,
             )
             .map_err(|e| DaemonError::TransportInit(e.to_string()))?
-            .with_behaviour(|key| {
+            .with_relay_client(noise::Config::new, yamux::Config::default)
+            .map_err(|e| DaemonError::TransportInit(e.to_string()))?
+            .with_behaviour(|key, relay_client| {
                 let identify = identify::Behaviour::new(identify::Config::new(
                     "/yoami/1.0.0".to_string(),
                     key.public(),
@@ -79,16 +83,20 @@ impl YoamiNode {
                     key.public().to_peer_id(),
                 )?;
                 let gossipsub_config = gs::ConfigBuilder::default()
+                    .validation_mode(gs::ValidationMode::Anonymous)
                     .build()
                     .expect("valid gossipsub config");
                 let gossipsub_behaviour =
-                    gs::Behaviour::new(gs::MessageAuthenticity::RandomAuthor, gossipsub_config)
+                    gs::Behaviour::new(gs::MessageAuthenticity::Anonymous, gossipsub_config)
                         .expect("gossipsub init");
+                let dcutr = dcutr::Behaviour::new(key.public().to_peer_id());
                 Ok::<_, Box<dyn std::error::Error + Send + Sync>>(YoamiBehaviour {
                     identify,
                     ping,
                     mdns,
                     gossipsub: gossipsub_behaviour,
+                    relay_client,
+                    dcutr,
                 })
             })
             .map_err(|e| DaemonError::BehaviourInit(e.to_string()))?
@@ -100,6 +108,15 @@ impl YoamiNode {
         swarm
             .listen_on(addr)
             .map_err(|e| DaemonError::Listen(e.to_string()))?;
+
+        // Write peer info for external tooling (e.g., Docker e2e tests)
+        if let Ok(info_path) = std::env::var("YOAMI_PEER_INFO") {
+            let info = serde_json::json!({
+                "peer_id": local_peer_id.to_string(),
+                "listen_addr": listen_addr,
+            });
+            let _ = std::fs::write(&info_path, info.to_string());
+        }
 
         let (tx, mut rx) = mpsc::channel::<NodeCommand>(32);
         let mut channel_mgr = crate::gossipsub::ChannelManager::new();
@@ -147,6 +164,19 @@ impl YoamiNode {
                                     topic = %message.topic.as_str(),
                                     "gossipsub channel message received"
                                 );
+                            }
+                            Some(SwarmEvent::Behaviour(behaviour::YoamiBehaviourEvent::RelayClient(
+                                libp2p::relay::client::Event::ReservationReqAccepted { relay_peer_id, .. },
+                            ))) => {
+                                tracing::info!(%relay_peer_id, "relay reservation accepted");
+                            }
+                            Some(SwarmEvent::Behaviour(behaviour::YoamiBehaviourEvent::Dcutr(
+                                dcutr::Event { result, .. },
+                            ))) => {
+                                match result {
+                                    Ok(conn_id) => tracing::info!(?conn_id, "DCUtR hole-punch succeeded"),
+                                    Err(e) => tracing::warn!(error=%e, "DCUtR hole-punch failed"),
+                                }
                             }
                             Some(_) => {}
                             None => break,
@@ -203,6 +233,12 @@ impl YoamiNode {
                             }
                             Some(NodeCommand::ChannelList { reply }) => {
                                 let _ = reply.send(channel_mgr.list());
+                            }
+                            Some(NodeCommand::RelayConnect { relay_addr, reply }) => {
+                                match swarm.dial(relay_addr) {
+                                    Ok(_) => { let _ = reply.send(Ok(())); }
+                                    Err(e) => { let _ = reply.send(Err(e.to_string())); }
+                                }
                             }
                         }
                     }

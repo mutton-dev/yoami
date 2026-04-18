@@ -234,7 +234,10 @@ async fn main() -> Result<()> {
             } else {
                 let kp = p2p_crypto::Keypair::generate();
                 p2p_crypto::keystore::save_keypair(&key_path, &kp)?;
-                println!("Initialized. Peer ID words: {}", kp.public().to_fingerprint_words());
+                println!(
+                    "Initialized. Peer ID words: {}",
+                    kp.public().to_fingerprint_words()
+                );
             }
         }
         Commands::Id { words, .. } => {
@@ -401,7 +404,12 @@ async fn main() -> Result<()> {
         Commands::A2a { action } => {
             use p2p_protocol::a2a::AgentCard;
             match action {
-                A2aCommands::Register { name, version, capabilities, server } => {
+                A2aCommands::Register {
+                    name,
+                    version,
+                    capabilities,
+                    server,
+                } => {
                     let card = AgentCard::new(&name, "local", &version, capabilities);
                     let resp = http_post(&format!("{server}/a2a/register"), &card).await?;
                     println!("{}", serde_json::to_string_pretty(&resp)?);
@@ -432,7 +440,9 @@ async fn main() -> Result<()> {
                     if list.is_empty() {
                         println!("No relay servers configured.");
                     } else {
-                        for addr in &list { println!("{}", addr); }
+                        for addr in &list {
+                            println!("{}", addr);
+                        }
                     }
                 }
                 RelayCommands::Connect { addr } => {
@@ -451,7 +461,13 @@ async fn http_get(url: &str) -> Result<serde_json::Value> {
 }
 
 async fn http_post(url: &str, body: &impl serde::Serialize) -> Result<serde_json::Value> {
-    let resp = reqwest::Client::new().post(url).json(body).send().await?.json().await?;
+    let resp = reqwest::Client::new()
+        .post(url)
+        .json(body)
+        .send()
+        .await?
+        .json()
+        .await?;
     Ok(resp)
 }
 
@@ -602,7 +618,10 @@ mod tests {
         .unwrap();
         match args.command {
             Commands::A2a {
-                action: A2aCommands::Register { name, capabilities, .. },
+                action:
+                    A2aCommands::Register {
+                        name, capabilities, ..
+                    },
             } => {
                 assert_eq!(name, "alice");
                 assert_eq!(capabilities, vec!["code", "review"]);
@@ -627,15 +646,21 @@ mod tests {
         let args = Cli::try_parse_from(["p2p", "a2a", "list"]).unwrap();
         assert!(matches!(
             args.command,
-            Commands::A2a { action: A2aCommands::List { .. } }
+            Commands::A2a {
+                action: A2aCommands::List { .. }
+            }
         ));
     }
 
     #[test]
     fn test_cli_parse_relay_add() {
-        let args = Cli::try_parse_from(["p2p", "relay", "add", "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc"]).unwrap();
+        let args =
+            Cli::try_parse_from(["p2p", "relay", "add", "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc"])
+                .unwrap();
         match args.command {
-            Commands::Relay { action: RelayCommands::Add { addr } } => {
+            Commands::Relay {
+                action: RelayCommands::Add { addr },
+            } => {
                 assert_eq!(addr, "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc");
             }
             _ => panic!("expected Relay Add"),
@@ -645,14 +670,27 @@ mod tests {
     #[test]
     fn test_cli_parse_relay_list() {
         let args = Cli::try_parse_from(["p2p", "relay", "list"]).unwrap();
-        assert!(matches!(args.command, Commands::Relay { action: RelayCommands::List }));
+        assert!(matches!(
+            args.command,
+            Commands::Relay {
+                action: RelayCommands::List
+            }
+        ));
     }
 
     #[test]
     fn test_cli_parse_relay_connect() {
-        let args = Cli::try_parse_from(["p2p", "relay", "connect", "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc"]).unwrap();
+        let args = Cli::try_parse_from([
+            "p2p",
+            "relay",
+            "connect",
+            "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc",
+        ])
+        .unwrap();
         match args.command {
-            Commands::Relay { action: RelayCommands::Connect { addr } } => {
+            Commands::Relay {
+                action: RelayCommands::Connect { addr },
+            } => {
                 assert_eq!(addr, "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc");
             }
             _ => panic!("expected Relay Connect"),

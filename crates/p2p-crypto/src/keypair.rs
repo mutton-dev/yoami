@@ -1,5 +1,5 @@
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
-use rand::rngs::OsRng;
+use rand_core::OsRng;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CryptoError {
@@ -40,5 +40,13 @@ impl Keypair {
 
     pub fn sign(&self, msg: &[u8]) -> Signature {
         Signature(self.0.sign(msg))
+    }
+
+    pub fn to_secret_bytes(&self) -> [u8; 32] {
+        self.0.to_bytes()
+    }
+
+    pub fn from_secret_bytes(bytes: &[u8; 32]) -> Self {
+        Keypair(SigningKey::from_bytes(bytes))
     }
 }

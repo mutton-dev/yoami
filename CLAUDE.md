@@ -14,11 +14,11 @@
 |---|---|---|---|---|---|
 | `yoami-phase-1-mvp-lan` | **完了** | ✅ | ✅ | ✅ | ✅ v0.1 |
 | `yoami-phase-1b-mdns-skill` | **完了** | ✅ | ✅ | ✅ | ✅ v0.1b |
-| `yoami-phase-2a-groups-files` | requirements | 🔲 レビュー待ち | — | — | — |
-| `yoami-phase-2b-mcp-rebrand` | requirements | 🔲 レビュー待ち | — | — | — |
-| `yoami-phase-3-wan-a2a` | requirements | 🔲 レビュー待ち | — | — | — |
+| `yoami-phase-2a-groups-files` | **完了** | ✅ | ✅ | ✅ | ✅ v0.2.0 |
+| `yoami-phase-2b-mcp-rebrand` | **完了** | ✅ | ✅ | ✅ | ✅ v0.2.0 |
+| `yoami-phase-3-wan-a2a` | **完了** | ✅ | ✅ | ✅ | ✅ v0.3.0 |
 
-次のアクション: `yoami-phase-2a-groups-files` の requirements レビュー → `/kiro:spec-design yoami-phase-2a-groups-files`
+次のアクション: なし（全フェーズ実装済み）。次は crates.io 公開 or Phase 4 検討。
 
 ---
 

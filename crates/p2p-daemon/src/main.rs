@@ -1,4 +1,4 @@
-//! p2p-daemon CLI entrypoint (thin wrapper; full IPC lands in T7).
+//! p2p-daemon CLI entrypoint.
 
 use tracing_subscriber::EnvFilter;
 
@@ -10,8 +10,20 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let _tx = p2p_daemon::YoamiNode::start("/ip4/0.0.0.0/tcp/5000").await?;
-    tracing::info!("p2p-daemon started");
+    let listen_addr =
+        std::env::var("YOAMI_LISTEN").unwrap_or_else(|_| "/ip4/0.0.0.0/tcp/4545".into());
+    let socket_path =
+        std::env::var("YOAMI_SOCKET").unwrap_or_else(|_| "/tmp/yoami-daemon.sock".into());
+
+    let tx = p2p_daemon::YoamiNode::start(&listen_addr).await?;
+    tracing::info!("p2p-daemon started on {}", listen_addr);
+
+    let ipc_tx = tx.clone();
+    tokio::spawn(async move {
+        if let Err(e) = p2p_daemon::ipc::start_ipc_server(&socket_path, ipc_tx).await {
+            tracing::error!("IPC server error: {}", e);
+        }
+    });
 
     tokio::signal::ctrl_c().await?;
     tracing::info!("Ctrl-C received, exiting");

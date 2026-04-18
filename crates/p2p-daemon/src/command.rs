@@ -43,4 +43,9 @@ pub enum NodeCommand {
     },
     /// List currently joined channels.
     ChannelList { reply: oneshot::Sender<Vec<String>> },
+    /// Dial a relay server and reserve a slot (Circuit Relay v2).
+    RelayConnect {
+        relay_addr: Multiaddr,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
 }

@@ -9,6 +9,6 @@ description = "Yoami SQLite schema, inbox/outbox, and file_transfers (tokio-rusq
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-rusqlite = { version = "0.31", features = ["bundled"] }
-tokio-rusqlite = "0.5"
+rusqlite = { version = "0.37", features = ["bundled"] }
+tokio-rusqlite = "0.7"
 tokio = { version = "1", features = ["full"] }

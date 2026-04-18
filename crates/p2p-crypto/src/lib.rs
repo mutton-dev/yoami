@@ -7,6 +7,8 @@
 pub mod fingerprint;
 pub mod json_sign;
 pub mod keypair;
+pub mod keystore;
+pub mod rotation;
 
 pub use keypair::{CryptoError, Keypair, PublicKey, Signature};
 

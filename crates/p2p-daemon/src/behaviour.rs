@@ -1,6 +1,6 @@
-//! Combined `NetworkBehaviour` for Yoami Phase 1/2a.
+//! Combined `NetworkBehaviour` for Yoami Phase 1/2a/3.
 
-use libp2p::{gossipsub, identify, mdns, ping, swarm::NetworkBehaviour};
+use libp2p::{dcutr, gossipsub, identify, mdns, ping, relay, swarm::NetworkBehaviour};
 use p2p_protocol::Message;
 use serde::{Deserialize, Serialize};
 
@@ -18,4 +18,6 @@ pub struct YoamiBehaviour {
     pub ping: ping::Behaviour,
     pub mdns: mdns::tokio::Behaviour,
     pub gossipsub: gossipsub::Behaviour,
+    pub relay_client: relay::client::Behaviour,
+    pub dcutr: dcutr::Behaviour,
 }

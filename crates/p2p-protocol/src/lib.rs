@@ -1,5 +1,6 @@
 //! p2p-protocol: Yoami wire format, signing, and validation.
 
+pub mod a2a;
 pub mod error;
 pub mod file;
 pub mod message;
