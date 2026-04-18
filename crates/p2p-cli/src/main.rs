@@ -55,6 +55,58 @@ pub enum Commands {
         #[command(subcommand)]
         action: FileCommands,
     },
+    /// Key management (rotation and revocation)
+    Key {
+        #[command(subcommand)]
+        action: KeyCommands,
+    },
+    /// A2A Agent Card directory operations
+    #[command(name = "a2a")]
+    A2a {
+        #[command(subcommand)]
+        action: A2aCommands,
+    },
+    /// Circuit Relay server management
+    Relay {
+        #[command(subcommand)]
+        action: RelayCommands,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum A2aCommands {
+    /// Register this agent in the discovery server
+    Register {
+        #[arg(long)]
+        name: String,
+        #[arg(long, default_value = "0.3.0")]
+        version: String,
+        #[arg(long = "cap", num_args = 0..)]
+        capabilities: Vec<String>,
+        #[arg(long, default_value = "http://localhost:8080")]
+        server: String,
+    },
+    /// Lookup an agent by name
+    Lookup {
+        name: String,
+        #[arg(long, default_value = "http://localhost:8080")]
+        server: String,
+    },
+    /// List all registered agents
+    List {
+        #[arg(long, default_value = "http://localhost:8080")]
+        server: String,
+    },
+}
+
+#[derive(Subcommand)]
+pub enum RelayCommands {
+    /// Add a relay server multiaddr to config
+    Add { addr: String },
+    /// List configured relay servers
+    List,
+    /// Connect to a relay server via the daemon
+    Connect { addr: String },
 }
 
 #[derive(Subcommand)]
@@ -77,6 +129,22 @@ pub enum FileCommands {
     Accept { offer_id: String },
     /// List pending file offers
     List,
+}
+
+#[derive(Subcommand)]
+pub enum KeyCommands {
+    /// Rotate the local keypair (generates a new key, revokes the old one)
+    Rotate,
+    /// Revoke a specific public key by hex
+    Revoke {
+        /// Hex-encoded public key to revoke
+        public_key_hex: String,
+        /// Optional reason for revocation
+        #[arg(long)]
+        reason: Option<String>,
+    },
+    /// List all revoked keys
+    ListRevoked,
 }
 
 #[derive(Subcommand)]
@@ -157,14 +225,22 @@ async fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&resp)?);
         }
         Commands::Init => {
-            let kp = p2p_crypto::Keypair::generate();
-            println!(
-                "Initialized. Peer ID words: {}",
-                kp.public().to_fingerprint_words()
-            );
+            let key_path = identity_key_path();
+            if p2p_crypto::keystore::keypair_exists(&key_path) {
+                println!("Already initialized. Fingerprint: {}", {
+                    let kp = p2p_crypto::keystore::load_keypair(&key_path)?;
+                    kp.public().to_fingerprint_words()
+                });
+            } else {
+                let kp = p2p_crypto::Keypair::generate();
+                p2p_crypto::keystore::save_keypair(&key_path, &kp)?;
+                println!("Initialized. Peer ID words: {}", kp.public().to_fingerprint_words());
+            }
         }
         Commands::Id { words, .. } => {
-            let kp = p2p_crypto::Keypair::generate(); // TODO: load from disk
+            let key_path = identity_key_path();
+            let kp = p2p_crypto::keystore::load_keypair(&key_path)
+                .map_err(|_| anyhow::anyhow!("Run `p2p init` first"))?;
             if words {
                 println!("{}", kp.public().to_fingerprint_words());
             } else {
@@ -273,7 +349,168 @@ async fn main() -> Result<()> {
                 p2p_daemon::mcp::run_mcp_server().await?;
             }
         },
+        Commands::Key { action } => {
+            use p2p_crypto::rotation::{pubkey_to_hex, rotate_keypair};
+            let revoked_path = dirs_data_dir().join("revoked.json");
+
+            match action {
+                KeyCommands::Rotate => {
+                    let key_path = identity_key_path();
+                    let old_kp = p2p_crypto::keystore::load_keypair(&key_path)
+                        .map_err(|_| anyhow::anyhow!("Run `p2p init` first"))?;
+                    let (new_kp, old_hex) = rotate_keypair(&old_kp);
+                    p2p_crypto::keystore::save_keypair(&key_path, &new_kp)?;
+
+                    let mut list = load_revocation_list(&revoked_path);
+                    list.revoke(old_hex.clone(), Some("key rotation".into()));
+                    save_revocation_list(&revoked_path, &list)?;
+
+                    println!("Key rotated.");
+                    println!("  Old key (revoked): {}", old_hex);
+                    println!("  New key:           {}", pubkey_to_hex(&new_kp));
+                }
+                KeyCommands::Revoke {
+                    public_key_hex,
+                    reason,
+                } => {
+                    let mut list = load_revocation_list(&revoked_path);
+                    if list.revoke(public_key_hex.clone(), reason) {
+                        save_revocation_list(&revoked_path, &list)?;
+                        println!("Revoked: {}", public_key_hex);
+                    } else {
+                        println!("Already revoked: {}", public_key_hex);
+                    }
+                }
+                KeyCommands::ListRevoked => {
+                    let list = load_revocation_list(&revoked_path);
+                    if list.entries().is_empty() {
+                        println!("No revoked keys.");
+                    } else {
+                        for e in list.entries() {
+                            println!(
+                                "{} (revoked_at={}, reason={})",
+                                e.public_key_hex,
+                                e.revoked_at,
+                                e.reason.as_deref().unwrap_or("—")
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        Commands::A2a { action } => {
+            use p2p_protocol::a2a::AgentCard;
+            match action {
+                A2aCommands::Register { name, version, capabilities, server } => {
+                    let card = AgentCard::new(&name, "local", &version, capabilities);
+                    let resp = http_post(&format!("{server}/a2a/register"), &card).await?;
+                    println!("{}", serde_json::to_string_pretty(&resp)?);
+                }
+                A2aCommands::Lookup { name, server } => {
+                    let resp = http_get(&format!("{server}/a2a/lookup?name={name}")).await?;
+                    println!("{}", serde_json::to_string_pretty(&resp)?);
+                }
+                A2aCommands::List { server } => {
+                    let resp = http_get(&format!("{server}/a2a/directory")).await?;
+                    println!("{}", serde_json::to_string_pretty(&resp)?);
+                }
+            }
+        }
+        Commands::Relay { action } => {
+            let relay_path = relay_config_path();
+            match action {
+                RelayCommands::Add { addr } => {
+                    let mut list = load_relay_list(&relay_path);
+                    if !list.contains(&addr) {
+                        list.push(addr.clone());
+                        save_relay_list(&relay_path, &list)?;
+                    }
+                    println!("Added relay: {}", addr);
+                }
+                RelayCommands::List => {
+                    let list = load_relay_list(&relay_path);
+                    if list.is_empty() {
+                        println!("No relay servers configured.");
+                    } else {
+                        for addr in &list { println!("{}", addr); }
+                    }
+                }
+                RelayCommands::Connect { addr } => {
+                    let resp = send_ipc("relay.connect", serde_json::json!({"addr": addr})).await?;
+                    println!("{}", serde_json::to_string_pretty(&resp)?);
+                }
+            }
+        }
     }
+    Ok(())
+}
+
+async fn http_get(url: &str) -> Result<serde_json::Value> {
+    let resp = reqwest::Client::new().get(url).send().await?.json().await?;
+    Ok(resp)
+}
+
+async fn http_post(url: &str, body: &impl serde::Serialize) -> Result<serde_json::Value> {
+    let resp = reqwest::Client::new().post(url).json(body).send().await?.json().await?;
+    Ok(resp)
+}
+
+fn relay_config_path() -> std::path::PathBuf {
+    dirs_data_dir().join("relay.json")
+}
+
+fn load_relay_list(path: &std::path::Path) -> Vec<String> {
+    if let Ok(data) = std::fs::read_to_string(path) {
+        serde_json::from_str(&data).unwrap_or_default()
+    } else {
+        vec![]
+    }
+}
+
+fn save_relay_list(path: &std::path::Path, list: &[String]) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, serde_json::to_string_pretty(list)?)?;
+    Ok(())
+}
+
+fn identity_key_path() -> std::path::PathBuf {
+    dirs_data_dir().join("identity.key")
+}
+
+fn dirs_data_dir() -> std::path::PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+        std::path::PathBuf::from(home).join("Library/Application Support/yoami")
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
+        std::path::PathBuf::from(home).join(".local/share/yoami")
+    }
+}
+
+fn load_revocation_list(path: &std::path::Path) -> p2p_crypto::rotation::RevocationList {
+    use p2p_crypto::rotation::{RevocationList, RevokedKey};
+    if let Ok(data) = std::fs::read_to_string(path) {
+        if let Ok(entries) = serde_json::from_str::<Vec<RevokedKey>>(&data) {
+            return RevocationList::from_entries(entries);
+        }
+    }
+    RevocationList::new()
+}
+
+fn save_revocation_list(
+    path: &std::path::Path,
+    list: &p2p_crypto::rotation::RevocationList,
+) -> anyhow::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let json = serde_json::to_string_pretty(list.entries())?;
+    std::fs::write(path, json)?;
     Ok(())
 }
 
@@ -355,5 +592,70 @@ mod tests {
         let req = build_ipc_request("status", serde_json::json!({}), 1);
         assert_eq!(req["method"], "status");
         assert_eq!(req["id"], 1);
+    }
+
+    #[test]
+    fn test_cli_parse_a2a_register() {
+        let args = Cli::try_parse_from([
+            "p2p", "a2a", "register", "--name", "alice", "--cap", "code", "review",
+        ])
+        .unwrap();
+        match args.command {
+            Commands::A2a {
+                action: A2aCommands::Register { name, capabilities, .. },
+            } => {
+                assert_eq!(name, "alice");
+                assert_eq!(capabilities, vec!["code", "review"]);
+            }
+            _ => panic!("expected A2a Register"),
+        }
+    }
+
+    #[test]
+    fn test_cli_parse_a2a_lookup() {
+        let args = Cli::try_parse_from(["p2p", "a2a", "lookup", "bob"]).unwrap();
+        match args.command {
+            Commands::A2a {
+                action: A2aCommands::Lookup { name, .. },
+            } => assert_eq!(name, "bob"),
+            _ => panic!("expected A2a Lookup"),
+        }
+    }
+
+    #[test]
+    fn test_cli_parse_a2a_list() {
+        let args = Cli::try_parse_from(["p2p", "a2a", "list"]).unwrap();
+        assert!(matches!(
+            args.command,
+            Commands::A2a { action: A2aCommands::List { .. } }
+        ));
+    }
+
+    #[test]
+    fn test_cli_parse_relay_add() {
+        let args = Cli::try_parse_from(["p2p", "relay", "add", "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc"]).unwrap();
+        match args.command {
+            Commands::Relay { action: RelayCommands::Add { addr } } => {
+                assert_eq!(addr, "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc");
+            }
+            _ => panic!("expected Relay Add"),
+        }
+    }
+
+    #[test]
+    fn test_cli_parse_relay_list() {
+        let args = Cli::try_parse_from(["p2p", "relay", "list"]).unwrap();
+        assert!(matches!(args.command, Commands::Relay { action: RelayCommands::List }));
+    }
+
+    #[test]
+    fn test_cli_parse_relay_connect() {
+        let args = Cli::try_parse_from(["p2p", "relay", "connect", "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc"]).unwrap();
+        match args.command {
+            Commands::Relay { action: RelayCommands::Connect { addr } } => {
+                assert_eq!(addr, "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc");
+            }
+            _ => panic!("expected Relay Connect"),
+        }
     }
 }
