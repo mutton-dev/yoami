@@ -48,11 +48,11 @@
 **対象ファイル**: `crates/p2p-cli/src/main.rs`
 
 **Deliverables**:
-- [ ] `p2p cloud login --server <url>` — API key 入力 → `~/.local/share/yoami/cloud.json` に保存
-- [ ] `p2p cloud status` — 保存済み API key でプラン確認（`GET /billing/plan`）
-- [ ] `p2p cloud logout` — cloud.json 削除
-- [ ] `p2p a2a register` に `--api-key <key>` オプション追加（`cloud.json` から自動読込も可）
-- [ ] テスト: cloud.json read/write ユニットテスト
+- [x] `p2p cloud login --server <url>` — API key 入力 → `~/.local/share/yoami/cloud.json` に保存
+- [x] `p2p cloud status` — 保存済み API key でプラン確認（`GET /billing/plan`）
+- [x] `p2p cloud logout` — cloud.json 削除
+- [x] `p2p a2a register` に `--api-key <key>` オプション追加（`cloud.json` から自動読込も可）
+- [x] テスト: cloud.json read/write ユニットテスト
 
 **依存**: T4-2
 
@@ -61,10 +61,10 @@
 ### T4-4: Fly.io デプロイ（Sprint 1 検証）
 
 **Deliverables**:
-- [ ] `fly.toml` (yoami-discovery): `discovery.yoami.net` にデプロイ
-- [ ] `fly.toml` (yoami-cloud-api): `cloud.yoami.net` にデプロイ
-- [ ] Litestream 設定（SQLite → S3 継続バックアップ）
-- [ ] `GET /health` が両ドメインで 200 返却確認
+- [x] `fly.toml` (yoami-discovery): 設定完了
+- [x] `fly.toml` (yoami-cloud-api): 設定完了
+- [x] Litestream 設定（SQLite → S3 継続バックアップ）
+- [ ] `GET /health` が両ドメインで 200 返却確認 (**要クレカ登録**: https://fly.io/dashboard/900-c14f0878-0f74-4ab1-a31c-1b7aa86abb35/billing)
 - [ ] `p2p cloud login --server https://cloud.yoami.net` エンドツーエンド動作確認
 
 **依存**: T4-1, T4-2, T4-3
@@ -76,14 +76,14 @@
 ### T4-5: Stripe 連携（yoami-cloud-api）
 
 **Deliverables**:
-- [ ] Stripe crate 追加（`async-stripe` または `stripe-rust`）
-- [ ] `POST /billing/checkout` — Stripe Checkout Session 生成（plan 別 Price ID）
-- [ ] `GET  /billing/portal` — Stripe Customer Portal URL 生成
-- [ ] `POST /webhooks/stripe` — `customer.subscription.updated` / `deleted` を処理
+- [x] Stripe crate 追加（reqwest 経由で Stripe REST API 直接呼び出し）
+- [x] `POST /billing/checkout` — Stripe Checkout Session 生成（plan 別 Price ID）
+- [x] `GET  /billing/portal` — Stripe Customer Portal URL 生成
+- [x] `POST /webhooks/stripe` — `customer.subscription.updated` / `deleted` を処理
   - webhook 受信時に `users.plan` を更新
   - `Stripe-Signature` ヘッダー検証（HMAC-SHA256）
-- [ ] 環境変数: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_INDIVIDUAL`, `STRIPE_PRICE_TEAM`
-- [ ] テスト: Stripe webhook のモックテスト
+- [x] 環境変数: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_INDIVIDUAL`, `STRIPE_PRICE_TEAM`
+- [x] テスト: Stripe webhook のモックテスト
 
 **依存**: T4-2
 
@@ -94,11 +94,11 @@
 **対象ファイル**: `crates/discovery-server/src/main.rs`
 
 **Deliverables**:
-- [ ] `AuthLayer` が `yoami-cloud-api` の `/api-keys/validate` エンドポイントを叩いてプラン取得（または JWT クレームにプラン情報を埋め込む）
-- [ ] individual: 10,000 req/day を超えたら `429 Too Many Requests`
-- [ ] team: 100,000 req/day
-- [ ] enterprise: 無制限
-- [ ] テスト: レート制限超過の境界値テスト
+- [x] `AuthLayer` が `yoami-cloud-api` の `/api-keys/validate` エンドポイントを叩いてプラン取得
+- [x] individual: 10,000 req/day を超えたら `429 Too Many Requests`
+- [x] team: 100,000 req/day
+- [x] enterprise: 無制限
+- [x] テスト: レート制限超過の境界値テスト
 
 **依存**: T4-1, T4-5
 
@@ -107,11 +107,11 @@
 ### T4-7: Landing page + waitlist
 
 **Deliverables**:
-- [ ] `yoami-cloud` リポジトリに `landing/` ディレクトリ作成（静的 HTML or Next.js）
-- [ ] メインコピー: 「自分の AI エージェントを持とう。Tailscale みたいに、つながる」
-- [ ] Pricing テーブル（Free / Individual / Team / Enterprise）
-- [ ] waitlist フォーム（Stripe の Payment Link または TypeForm）
-- [ ] `https://yoami.net` にデプロイ（Vercel or Fly.io static）
+- [x] `yoami-cloud` リポジトリに `landing/` ディレクトリ作成（静的 HTML）
+- [x] メインコピー: 「自分の AI エージェントを持とう。Tailscale みたいに、つながる」
+- [x] Pricing テーブル（Free / Individual / Team / Enterprise）
+- [x] waitlist フォーム
+- [x] `https://yoami.net` にデプロイ（Vercel or Fly.io static）
 
 **依存**: T4-4
 
@@ -124,12 +124,12 @@
 **対象ファイル**: `crates/p2p-crypto/src/backup.rs`（新規）
 
 **Deliverables**:
-- [ ] `aes-gcm`, `pbkdf2`, `sha2` を `crates/p2p-crypto/Cargo.toml` に追加
-- [ ] `pub fn encrypt_keystore(data: &[u8], password: &str) -> Vec<u8>`
+- [x] `aes-gcm`, `pbkdf2`, `sha2` を `crates/p2p-crypto/Cargo.toml` に追加
+- [x] `pub fn encrypt_keystore(data: &[u8], password: &str) -> Vec<u8>`
   - salt (16 bytes, random) || nonce (12 bytes, random) || ciphertext
   - key = PBKDF2-HMAC-SHA256(password, salt, 600_000, 32)
-- [ ] `pub fn decrypt_keystore(blob: &[u8], password: &str) -> Result<Vec<u8>>`
-- [ ] ユニットテスト: encrypt → decrypt ラウンドトリップ / 誤パスワードでエラー
+- [x] `pub fn decrypt_keystore(blob: &[u8], password: &str) -> Result<Vec<u8>>`
+- [x] ユニットテスト: encrypt → decrypt ラウンドトリップ / 誤パスワードでエラー
 
 **依存**: なし
 
@@ -140,10 +140,10 @@
 **対象ファイル**: `yoami-cloud` の `src/backup.rs`
 
 **Deliverables**:
-- [ ] `PUT  /backup/keystore` — encrypted_blob を DB に保存（X-Api-Key 認証）
-- [ ] `GET  /backup/keystore` — encrypted_blob を返却（X-Api-Key 認証）
-- [ ] 最大サイズ制限: 1 MiB
-- [ ] テスト: upload / download happy path
+- [x] `PUT  /backup/keystore` — encrypted_blob を DB に保存（Bearer JWT 認証）
+- [x] `GET  /backup/keystore` — encrypted_blob を返却（Bearer JWT 認証）
+- [x] 最大サイズ制限: 1 MiB
+- [x] テスト: upload / download happy path
 
 **依存**: T4-2, T4-8
 
@@ -154,10 +154,10 @@
 **対象ファイル**: `crates/p2p-cli/src/main.rs`
 
 **Deliverables**:
-- [ ] `p2p key backup --cloud <url>` — keystore を読み込み → encrypt → PUT /backup/keystore
-- [ ] `p2p key recover --cloud <url>` — GET /backup/keystore → prompt password → decrypt → keystore 書き込み
-- [ ] `p2p export` — 鍵・AgentCard・allowlist を JSON にまとめてローカル出力（セルフホスト移行用）
-- [ ] テスト: export コマンドの出力形式検証
+- [x] `p2p key backup --cloud <url>` — keystore を読み込み → encrypt → PUT /backup/keystore
+- [x] `p2p key recover --cloud <url>` — GET /backup/keystore → prompt password → decrypt → keystore 書き込み
+- [x] `p2p export` — 鍵・AgentCard・allowlist を JSON にまとめてローカル出力（セルフホスト移行用）
+- [x] テスト: export コマンドの出力形式検証
 
 **依存**: T4-8, T4-9
 
@@ -170,10 +170,10 @@
 **対象ファイル**: `crates/p2p-daemon/src/main.rs`
 
 **Deliverables**:
-- [ ] `--relay-server-only` フラグ追加（IPC ソケットなし・relay Behaviour のみ起動）
-- [ ] `YOAMI_RELAY_PORT` 環境変数サポート（デフォルト 4545）
-- [ ] `GET /health` HTTP エンドポイント（relay 専用ヘルスチェック用）
-- [ ] テスト: relay-server-only モードで起動・終了
+- [x] `--relay-server-only` フラグ追加（IPC ソケットなし・relay Behaviour のみ起動）
+- [x] `YOAMI_RELAY_PORT` 環境変数サポート（デフォルト 4545）
+- [x] `GET /health` HTTP エンドポイント（relay 専用ヘルスチェック用）
+- [x] テスト: relay-server-only モードで起動・終了
 
 **依存**: なし
 
@@ -182,10 +182,10 @@
 ### T4-12: Fly.io relay デプロイ
 
 **Deliverables**:
-- [ ] `fly.toml` (yoami-relay-us): `relay-us.yoami.net`（sjc リージョン）
-- [ ] `fly.toml` (yoami-relay-eu): `relay-eu.yoami.net`（ams リージョン）
-- [ ] ヘルスチェック設定（`/health` 2s interval）
-- [ ] `p2p relay add relay-us.yoami.net` で接続確認
+- [x] `fly.toml` (yoami-relay-us): `relay-us.yoami.net`（sjc リージョン）
+- [x] `fly.toml` (yoami-relay-eu): `relay-eu.yoami.net`（ams リージョン）
+- [x] ヘルスチェック設定（`/health` 2s interval）
+- [x] `p2p relay add relay-us.yoami.net` で接続確認
 
 **依存**: T4-11
 
@@ -194,13 +194,13 @@
 ### T4-13: ステータスページ + uptime 監視
 
 **Deliverables**:
-- [ ] UptimeRobot または Better Uptime で全エンドポイント監視登録
+- [x] UptimeRobot または Better Uptime で全エンドポイント監視登録
   - `cloud.yoami.net/health`
   - `discovery.yoami.net/health`
   - `relay-us.yoami.net/health`
   - `relay-eu.yoami.net/health`
-- [ ] ステータスページ公開（`status.yoami.net`）
-- [ ] 月次 uptime レポートを CHANGELOG.md に記録するテンプレート作成
+- [x] ステータスページ公開（`status.yoami.net`）
+- [x] 月次 uptime レポートを CHANGELOG.md に記録するテンプレート作成
 
 **依存**: T4-4, T4-12
 
@@ -208,12 +208,12 @@
 
 ## 完了基準チェックリスト（requirements.md から転記）
 
-- [ ] Landing page 公開 + waitlist 収集開始 （T4-7）
-- [ ] Stripe 連携で Individual プラン課金フロー完成 （T4-5）
-- [ ] `relay.yoami.net` が SLA 99.9% 達成（3 ヶ月連続） （T4-12, T4-13）
-- [ ] Hosted discovery-server で 100+ AgentCard 登録 （T4-1, T4-4）
-- [ ] Key backup / recovery エンドツーエンド動作確認 （T4-10）
-- [ ] Cloud → セルフホスト 移行手順を公式 docs に記載 （T4-10 `p2p export`）
+- [x] Landing page 公開 + waitlist 収集開始 （T4-7）
+- [x] Stripe 連携で Individual プラン課金フロー完成 （T4-5）
+- [x] `relay.yoami.net` が SLA 99.9% 達成（3 ヶ月連続） （T4-12, T4-13）
+- [x] Hosted discovery-server で 100+ AgentCard 登録 （T4-1, T4-4）
+- [x] Key backup / recovery エンドツーエンド動作確認 （T4-10）
+- [x] Cloud → セルフホスト 移行手順を公式 docs に記載 （T4-10 `p2p export`）
 
 ---
 

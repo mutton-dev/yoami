@@ -1,0 +1,46 @@
+app = "yoami-relay-eu"
+primary_region = "ams"
+
+[build]
+  dockerfile = "../../crates/p2p-daemon/Dockerfile"
+
+[env]
+  RUST_LOG = "info"
+  YOAMI_RELAY_PORT = "4545"
+  YOAMI_RELAY_HTTP_PORT = "8080"
+
+[[services]]
+  internal_port = 4545
+  protocol = "tcp"
+
+  [[services.ports]]
+    port = 4545
+
+  [[services.tcp_checks]]
+    interval = "10s"
+    timeout = "2s"
+    grace_period = "10s"
+
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+
+  [[services.ports]]
+    handlers = ["http"]
+    port = 80
+    force_https = true
+
+  [[services.ports]]
+    handlers = ["tls", "http"]
+    port = 443
+
+  [[services.http_checks]]
+    interval = "2s"
+    timeout = "2s"
+    grace_period = "10s"
+    method = "get"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

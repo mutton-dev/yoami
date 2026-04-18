@@ -126,6 +126,9 @@ struct AppState {
     directory: Directory,
     auth: AuthLayer,
     rate_counter: RateCounter,
+    /// Optional yoami-cloud-api URL for dynamic key validation
+    cloud_url: Option<String>,
+    http_client: reqwest::Client,
 }
 
 impl AppState {
@@ -134,32 +137,72 @@ impl AppState {
             directory: Arc::new(RwLock::new(HashMap::new())),
             auth,
             rate_counter: Arc::new(Mutex::new(HashMap::new())),
+            cloud_url: std::env::var("YOAMI_CLOUD_URL").ok(),
+            http_client: reqwest::Client::new(),
         }
     }
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-fn resolve_tenant(
+async fn resolve_tenant(
     headers: &HeaderMap,
     state: &AppState,
 ) -> Result<TenantInfo, (StatusCode, Json<serde_json::Value>)> {
-    match headers
-        .get("X-Api-Key")
-        .and_then(|v| v.to_str().ok())
-    {
-        None => Ok(TenantInfo {
-            tenant_id: "public".to_string(),
-            plan: "free".to_string(),
-            daily_limit: 0,
-        }),
-        Some(raw) => state.auth.resolve(raw).ok_or_else(|| {
-            (
-                StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({"error": "invalid api key"})),
-            )
-        }),
+    let raw = match headers.get("X-Api-Key").and_then(|v| v.to_str().ok()) {
+        None => {
+            return Ok(TenantInfo {
+                tenant_id: "public".to_string(),
+                plan: "free".to_string(),
+                daily_limit: 0,
+            })
+        }
+        Some(k) => k.to_string(),
+    };
+
+    // Check local cache first
+    if let Some(info) = state.auth.resolve(&raw) {
+        return Ok(info);
     }
+
+    // Fallback: validate against yoami-cloud-api
+    if let Some(ref cloud_url) = state.cloud_url {
+        let resp = state
+            .http_client
+            .get(format!("{}/api-keys/validate", cloud_url))
+            .header("x-api-key", &raw)
+            .send()
+            .await;
+
+        if let Ok(r) = resp {
+            if r.status().is_success() {
+                if let Ok(body) = r.json::<serde_json::Value>().await {
+                    if body["valid"].as_bool().unwrap_or(false) {
+                        let plan = body["plan"].as_str().unwrap_or("free");
+                        let daily_limit = match plan {
+                            "individual" => 10_000,
+                            "team" => 100_000,
+                            "enterprise" => 0,
+                            _ => 1_000,
+                        };
+                        let key_hash = sha256_hex(&raw);
+                        let info = TenantInfo {
+                            tenant_id: key_hash.clone(),
+                            plan: plan.to_string(),
+                            daily_limit,
+                        };
+                        state.auth.keys.write().unwrap().insert(key_hash, info.clone());
+                        return Ok(info);
+                    }
+                }
+            }
+        }
+    }
+
+    Err((
+        StatusCode::UNAUTHORIZED,
+        Json(serde_json::json!({"error": "invalid api key"})),
+    ))
 }
 
 fn check_rate(
@@ -195,7 +238,7 @@ async fn register(
     headers: HeaderMap,
     Json(card): Json<AgentCard>,
 ) -> (StatusCode, Json<serde_json::Value>) {
-    let tenant = match resolve_tenant(&headers, &state) {
+    let tenant = match resolve_tenant(&headers, &state).await {
         Ok(t) => t,
         Err(e) => return e,
     };
@@ -221,7 +264,7 @@ async fn list_directory(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> (StatusCode, Json<serde_json::Value>) {
-    let tenant = match resolve_tenant(&headers, &state) {
+    let tenant = match resolve_tenant(&headers, &state).await {
         Ok(t) => t,
         Err(e) => return e,
     };
@@ -245,7 +288,7 @@ async fn lookup(
     headers: HeaderMap,
     Query(q): Query<LookupQuery>,
 ) -> (StatusCode, Json<serde_json::Value>) {
-    let tenant = match resolve_tenant(&headers, &state) {
+    let tenant = match resolve_tenant(&headers, &state).await {
         Ok(t) => t,
         Err(e) => return e,
     };
@@ -272,7 +315,7 @@ async fn unregister(
     headers: HeaderMap,
     Query(q): Query<UnregisterQuery>,
 ) -> (StatusCode, Json<serde_json::Value>) {
-    let tenant = match resolve_tenant(&headers, &state) {
+    let tenant = match resolve_tenant(&headers, &state).await {
         Ok(t) => t,
         Err(e) => return e,
     };
@@ -332,7 +375,9 @@ mod tests {
     use tower::ServiceExt;
 
     fn make_state() -> AppState {
-        AppState::new(AuthLayer::default())
+        let mut s = AppState::new(AuthLayer::default());
+        s.cloud_url = None; // no cloud API in tests
+        s
     }
 
     fn make_card(name: &str) -> AgentCard {

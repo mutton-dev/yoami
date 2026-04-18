@@ -55,10 +55,16 @@ pub enum Commands {
         #[command(subcommand)]
         action: FileCommands,
     },
-    /// Key management (rotation and revocation)
+    /// Key management (rotation, revocation, backup)
     Key {
         #[command(subcommand)]
         action: KeyCommands,
+    },
+    /// Export keys, AgentCard, and allowlist for self-host migration
+    Export {
+        /// Output file path (default: yoami-export.json)
+        #[arg(long, default_value = "yoami-export.json")]
+        out: String,
     },
     /// A2A Agent Card directory operations
     #[command(name = "a2a")]
@@ -70,6 +76,11 @@ pub enum Commands {
     Relay {
         #[command(subcommand)]
         action: RelayCommands,
+    },
+    /// Yoami Cloud account management
+    Cloud {
+        #[command(subcommand)]
+        action: CloudCommands,
     },
 }
 
@@ -85,6 +96,9 @@ pub enum A2aCommands {
         capabilities: Vec<String>,
         #[arg(long, default_value = "http://localhost:8080")]
         server: String,
+        /// API key for Yoami Cloud (auto-loaded from cloud.json if omitted)
+        #[arg(long)]
+        api_key: Option<String>,
     },
     /// Lookup an agent by name
     Lookup {
@@ -97,6 +111,23 @@ pub enum A2aCommands {
         #[arg(long, default_value = "http://localhost:8080")]
         server: String,
     },
+}
+
+#[derive(Subcommand)]
+pub enum CloudCommands {
+    /// Authenticate with a Yoami Cloud server and save credentials
+    Login {
+        /// Cloud API server URL
+        #[arg(long)]
+        server: String,
+        /// API key (prompted interactively if omitted)
+        #[arg(long)]
+        key: Option<String>,
+    },
+    /// Show current cloud configuration and connectivity
+    Status,
+    /// Remove saved cloud credentials
+    Logout,
 }
 
 #[derive(Subcommand)]
@@ -145,6 +176,18 @@ pub enum KeyCommands {
     },
     /// List all revoked keys
     ListRevoked,
+    /// Encrypt and upload keystore to Yoami Cloud
+    Backup {
+        /// Cloud API URL (auto-loaded from cloud.json if omitted)
+        #[arg(long)]
+        cloud: Option<String>,
+    },
+    /// Download and decrypt keystore from Yoami Cloud
+    Recover {
+        /// Cloud API URL (auto-loaded from cloud.json if omitted)
+        #[arg(long)]
+        cloud: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -399,7 +442,97 @@ async fn main() -> Result<()> {
                         }
                     }
                 }
+                KeyCommands::Backup { cloud } => {
+                    let cfg = load_cloud_config();
+                    let server = cloud
+                        .or_else(|| cfg.as_ref().map(|c| c.server.clone()))
+                        .ok_or_else(|| anyhow::anyhow!("no cloud URL — run `p2p cloud login` or use --cloud"))?;
+                    let api_key = cfg.map(|c| c.api_key).ok_or_else(|| {
+                        anyhow::anyhow!("not logged in — run `p2p cloud login`")
+                    })?;
+
+                    eprint!("Encryption password: ");
+                    let mut password = String::new();
+                    std::io::stdin().read_line(&mut password)?;
+                    let password = password.trim();
+
+                    let key_bytes = std::fs::read(identity_key_path())?;
+                    let encrypted = p2p_crypto::backup::encrypt_keystore(&key_bytes, password);
+
+                    let client = reqwest::Client::new();
+                    let resp = client
+                        .put(format!("{}/backup/keystore", server))
+                        .header("Authorization", format!("Bearer {}", api_key))
+                        .json(&serde_json::json!({"encrypted_blob": encrypted}))
+                        .send()
+                        .await?;
+                    if resp.status().is_success() {
+                        println!("Keystore backed up successfully.");
+                    } else {
+                        anyhow::bail!("backup failed: {}", resp.status());
+                    }
+                }
+                KeyCommands::Recover { cloud } => {
+                    let cfg = load_cloud_config();
+                    let server = cloud
+                        .or_else(|| cfg.as_ref().map(|c| c.server.clone()))
+                        .ok_or_else(|| anyhow::anyhow!("no cloud URL — run `p2p cloud login` or use --cloud"))?;
+                    let api_key = cfg.map(|c| c.api_key).ok_or_else(|| {
+                        anyhow::anyhow!("not logged in — run `p2p cloud login`")
+                    })?;
+
+                    let client = reqwest::Client::new();
+                    let resp = client
+                        .get(format!("{}/backup/keystore", server))
+                        .header("Authorization", format!("Bearer {}", api_key))
+                        .send()
+                        .await?;
+                    if !resp.status().is_success() {
+                        anyhow::bail!("no backup found or unauthorized");
+                    }
+                    let body: serde_json::Value = resp.json().await?;
+                    let encrypted: Vec<u8> = serde_json::from_value(body["encrypted_blob"].clone())?;
+
+                    eprint!("Decryption password: ");
+                    let mut password = String::new();
+                    std::io::stdin().read_line(&mut password)?;
+                    let password = password.trim();
+
+                    let key_bytes = p2p_crypto::backup::decrypt_keystore(&encrypted, password)
+                        .map_err(|e| anyhow::anyhow!("{}", e))?;
+
+                    let key_path = identity_key_path();
+                    if let Some(parent) = key_path.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::write(&key_path, &key_bytes)?;
+                    println!("Keystore recovered successfully.");
+                }
             }
+        }
+        Commands::Export { out } => {
+            let key_path = identity_key_path();
+            let revoked_path = dirs_data_dir().join("revoked.json");
+            let relay_path = relay_config_path();
+
+            let key_bytes = std::fs::read(&key_path)
+                .map(|b| base64_encode(&b))
+                .unwrap_or_default();
+            let revoked = std::fs::read_to_string(&revoked_path).unwrap_or_else(|_| "[]".into());
+            let relays = std::fs::read_to_string(&relay_path).unwrap_or_else(|_| "[]".into());
+
+            let export = serde_json::json!({
+                "version": "1",
+                "exported_at": std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs(),
+                "identity_key_hex": key_bytes,
+                "revoked_keys": serde_json::from_str::<serde_json::Value>(&revoked).unwrap_or_default(),
+                "relay_servers": serde_json::from_str::<serde_json::Value>(&relays).unwrap_or_default(),
+            });
+            std::fs::write(&out, serde_json::to_string_pretty(&export)?)?;
+            println!("Exported to {}", out);
         }
         Commands::A2a { action } => {
             use p2p_protocol::a2a::AgentCard;
@@ -409,9 +542,13 @@ async fn main() -> Result<()> {
                     version,
                     capabilities,
                     server,
+                    api_key,
                 } => {
+                    let key = api_key.or_else(|| load_cloud_config().map(|c| c.api_key));
                     let card = AgentCard::new(&name, "local", &version, capabilities);
-                    let resp = http_post(&format!("{server}/a2a/register"), &card).await?;
+                    let resp =
+                        http_post_with_key(&format!("{server}/a2a/register"), &card, key.as_deref())
+                            .await?;
                     println!("{}", serde_json::to_string_pretty(&resp)?);
                 }
                 A2aCommands::Lookup { name, server } => {
@@ -424,6 +561,52 @@ async fn main() -> Result<()> {
                 }
             }
         }
+        Commands::Cloud { action } => match action {
+            CloudCommands::Login { server, key } => {
+                let api_key = match key {
+                    Some(k) => k,
+                    None => {
+                        eprint!("API key: ");
+                        let mut buf = String::new();
+                        std::io::stdin().read_line(&mut buf)?;
+                        buf.trim().to_string()
+                    }
+                };
+                if api_key.is_empty() {
+                    anyhow::bail!("API key cannot be empty");
+                }
+                let cfg = CloudConfig {
+                    server: server.clone(),
+                    api_key,
+                };
+                save_cloud_config(&cfg)?;
+                println!("Logged in to {}", server);
+            }
+            CloudCommands::Status => {
+                match load_cloud_config() {
+                    None => println!("Not logged in. Run `p2p cloud login --server <url>`"),
+                    Some(cfg) => {
+                        println!("Server:  {}", cfg.server);
+                        println!("API key: {}…", &cfg.api_key[..cfg.api_key.len().min(8)]);
+                        match http_get(&format!("{}/health", cfg.server)).await {
+                            Ok(resp) => {
+                                println!("Health:  {}", resp.get("status").and_then(|v| v.as_str()).unwrap_or("unknown"));
+                            }
+                            Err(e) => println!("Health:  unreachable ({})", e),
+                        }
+                    }
+                }
+            }
+            CloudCommands::Logout => {
+                let path = cloud_config_path();
+                if path.exists() {
+                    std::fs::remove_file(&path)?;
+                    println!("Logged out. Credentials removed.");
+                } else {
+                    println!("Not logged in.");
+                }
+            }
+        },
         Commands::Relay { action } => {
             let relay_path = relay_config_path();
             match action {
@@ -460,15 +643,41 @@ async fn http_get(url: &str) -> Result<serde_json::Value> {
     Ok(resp)
 }
 
-async fn http_post(url: &str, body: &impl serde::Serialize) -> Result<serde_json::Value> {
-    let resp = reqwest::Client::new()
-        .post(url)
-        .json(body)
-        .send()
-        .await?
-        .json()
-        .await?;
-    Ok(resp)
+async fn http_post_with_key(
+    url: &str,
+    body: &impl serde::Serialize,
+    api_key: Option<&str>,
+) -> Result<serde_json::Value> {
+    let mut req = reqwest::Client::new().post(url).json(body);
+    if let Some(key) = api_key {
+        req = req.header("X-Api-Key", key);
+    }
+    Ok(req.send().await?.json().await?)
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct CloudConfig {
+    pub server: String,
+    pub api_key: String,
+}
+
+fn cloud_config_path() -> std::path::PathBuf {
+    dirs_data_dir().join("cloud.json")
+}
+
+fn load_cloud_config() -> Option<CloudConfig> {
+    let path = cloud_config_path();
+    let data = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&data).ok()
+}
+
+fn save_cloud_config(cfg: &CloudConfig) -> Result<()> {
+    let path = cloud_config_path();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&path, serde_json::to_string_pretty(cfg)?)?;
+    Ok(())
 }
 
 fn relay_config_path() -> std::path::PathBuf {
@@ -694,6 +903,85 @@ mod tests {
                 assert_eq!(addr, "/ip4/1.2.3.4/tcp/4001/p2p/12D3abc");
             }
             _ => panic!("expected Relay Connect"),
+        }
+    }
+
+    #[test]
+    fn test_cli_parse_cloud_login() {
+        let args = Cli::try_parse_from([
+            "p2p",
+            "cloud",
+            "login",
+            "--server",
+            "https://cloud.yoami.net",
+            "--key",
+            "yk_test123",
+        ])
+        .unwrap();
+        match args.command {
+            Commands::Cloud {
+                action: CloudCommands::Login { server, key },
+            } => {
+                assert_eq!(server, "https://cloud.yoami.net");
+                assert_eq!(key, Some("yk_test123".to_string()));
+            }
+            _ => panic!("expected Cloud Login"),
+        }
+    }
+
+    #[test]
+    fn test_cli_parse_cloud_status() {
+        let args = Cli::try_parse_from(["p2p", "cloud", "status"]).unwrap();
+        assert!(matches!(
+            args.command,
+            Commands::Cloud {
+                action: CloudCommands::Status
+            }
+        ));
+    }
+
+    #[test]
+    fn test_cli_parse_cloud_logout() {
+        let args = Cli::try_parse_from(["p2p", "cloud", "logout"]).unwrap();
+        assert!(matches!(
+            args.command,
+            Commands::Cloud {
+                action: CloudCommands::Logout
+            }
+        ));
+    }
+
+    #[test]
+    fn test_cloud_config_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("cloud.json");
+
+        let cfg = CloudConfig {
+            server: "https://cloud.yoami.net".to_string(),
+            api_key: "yk_abc123".to_string(),
+        };
+        let json = serde_json::to_string_pretty(&cfg).unwrap();
+        std::fs::write(&path, &json).unwrap();
+
+        let loaded: CloudConfig = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(loaded.server, "https://cloud.yoami.net");
+        assert_eq!(loaded.api_key, "yk_abc123");
+    }
+
+    #[test]
+    fn test_cli_parse_a2a_register_with_api_key() {
+        let args = Cli::try_parse_from([
+            "p2p", "a2a", "register", "--name", "myagent", "--api-key", "yk_xyz",
+        ])
+        .unwrap();
+        match args.command {
+            Commands::A2a {
+                action: A2aCommands::Register { name, api_key, .. },
+            } => {
+                assert_eq!(name, "myagent");
+                assert_eq!(api_key, Some("yk_xyz".to_string()));
+            }
+            _ => panic!("expected A2a Register"),
         }
     }
 }

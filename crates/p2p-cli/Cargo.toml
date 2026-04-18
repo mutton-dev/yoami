@@ -19,3 +19,6 @@ anyhow = "1"
 p2p-protocol = { path = "../p2p-protocol" }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
 serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"

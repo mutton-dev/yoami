@@ -4,6 +4,7 @@
 //! libp2p handles Noise XX directly in the swarm layer (see T5/SwarmBuilder).
 //! This crate owns Ed25519 identity keys and application-layer message signing.
 
+pub mod backup;
 pub mod fingerprint;
 pub mod json_sign;
 pub mod keypair;

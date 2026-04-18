@@ -1,6 +1,6 @@
 target/
 .git/
+.kiro/
 *.md
 docs/
-.kiro/
-/tmp/
+deploy/
