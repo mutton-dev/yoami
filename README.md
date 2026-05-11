@@ -4,7 +4,7 @@
 
 LLM CLI エージェント（Claude Code / Gemini CLI / Codex CLI / Aider）がクラウドを介さずに直接通信できる、Rust + libp2p 製の P2P 通信フレームワーク。LAN 内はゼロ設定、WAN 越えは Circuit Relay v2 に対応。
 
-[![CI](https://github.com/ronkovic/yoami/actions/workflows/ci.yml/badge.svg)](https://github.com/ronkovic/yoami/actions)
+[![CI](https://github.com/mutton-dev/yoami/actions/workflows/ci.yml/badge.svg)](https://github.com/mutton-dev/yoami/actions)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Crate](https://img.shields.io/badge/crates.io-v0.3.0-orange.svg)](https://crates.io/crates/yoami)
 
@@ -26,7 +26,7 @@ LLM CLI エージェント（Claude Code / Gemini CLI / Codex CLI / Aider）が�
 ### インストール
 
 ```bash
-git clone https://github.com/ronkovic/yoami
+git clone https://github.com/mutton-dev/yoami
 cd yoami
 cargo build --release
 # バイナリは target/release/{p2p,p2p-daemon,discovery-server} に生成される

@@ -27,7 +27,7 @@ sudo netfilter-persistent save
 echo "=== 4. リポジトリ取得 ==="
 mkdir -p ~/workspace
 cd ~/workspace
-[ -d Yoami ] || git clone https://github.com/ronkovic/yoami.git Yoami
+[ -d Yoami ] || git clone https://github.com/mutton-dev/yoami.git Yoami
 
 DEPLOY_DIR=~/workspace/Yoami/deploy/oracle-cloud
 cd "$DEPLOY_DIR"

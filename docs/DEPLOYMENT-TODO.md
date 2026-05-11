@@ -46,7 +46,7 @@ Cloudflare Dashboard → Workers & Pages → yoami-cloud-api → Settings → Do
 - ARM A1 Flex VM (4 OCPU / 24GB RAM、永久無料) を作成
 - SSH 後に実行:
   ```bash
-  bash <(curl -fsSL https://raw.githubusercontent.com/ronkovic/yoami/main/deploy/oracle-cloud/setup.sh)
+  bash <(curl -fsSL https://raw.githubusercontent.com/mutton-dev/yoami/main/deploy/oracle-cloud/setup.sh)
   ```
 - Oracle Cloud VCN Security List で TCP 4545 を開放
 
